@@ -1,13 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import type { PlayRig } from '@/lib/playRig';
-import { GEAR_MAX } from '@pocket-master/core';
-import { savePlayGear, savePlayRig } from '@/lib/playRig';
+import { savePlayRig } from '@/lib/playRig';
+import type { GearState } from '@/lib/useGear';
 import { useI18n } from './I18n';
+import { InstrumentsDialog } from './InstrumentsDialog';
 
-/** The assistant's "where do you play" menu and "My gear" text, the same on every pedal; both are kept per browser. */
-export function RigSelect({ rig, onChange, gear, onGearChange }: { rig: PlayRig; onChange: (rig: PlayRig) => void; gear: string; onGearChange: (gear: string) => void }) {
+/** The assistant's "where do you play" menu and "My gear" select (a saved instrument or none, with a Manage… button), the same on every pedal; all kept per browser. */
+export function RigSelect({ rig, onChange, gear }: { rig: PlayRig; onChange: (rig: PlayRig) => void; gear: GearState }) {
   const { t } = useI18n();
+  const [managing, setManaging] = useState(false);
   return (
     <>
       <label className="mb-rig">
@@ -24,19 +27,23 @@ export function RigSelect({ rig, onChange, gear, onGearChange }: { rig: PlayRig;
           <option value="amp-return">{t('mb.rigReturn')}</option>
         </select>
       </label>
-      <label className="mb-rig">
-        {t('mb.gear')}
-        <input
-          type="text"
-          value={gear}
-          maxLength={GEAR_MAX}
-          placeholder={t('mb.gearHint')}
-          onChange={(e) => {
-            onGearChange(e.target.value);
-            savePlayGear(e.target.value);
-          }}
-        />
-      </label>
+      <div className="mb-rig">
+        <label className="mb-rig">
+          {t('mb.gear')}
+          <select value={gear.choice} onChange={(e) => gear.setChoice(e.target.value)}>
+            <option value="">{t('instr.none')}</option>
+            {gear.instruments.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="btn btn-small" onClick={() => setManaging(true)}>
+          {t('instr.manage')}
+        </button>
+      </div>
+      <InstrumentsDialog open={managing} instruments={gear.instruments} onChange={gear.setInstruments} onClose={() => setManaging(false)} />
     </>
   );
 }
