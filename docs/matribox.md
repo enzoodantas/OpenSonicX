@@ -704,7 +704,7 @@ names, takes the upload (checking the sum), acknowledges it and applies the rena
 
 **Clone rename in place** (waveod, not captured; checked on the owner's unit, 2026-12-15): `mbWriteCloneName(link, slot, name)` (core, next to
 `mbUploadClone`) posts the rename above on its own and reads the clone names back to check it (slot 0..9,
-name 1..16 printable ASCII). The editor's *Clones* panel has a small rename pencil (✎) beside each filled slot's name (an empty
+name 1..16 printable ASCII). The editor's *CLONE slots…* sheet (two tables, CLONE 1–5 and 6–10; *User IR slots…* has IR 1–10 and 11–20) has a small rename pencil (✎) beside each filled slot's name (an empty
 slot has none) and carries the slot's capture type over to the new name; the MCP server has
 `matribox_rename_clone` (slot 1..10, filled only). The simulated unit applies it.
 
@@ -741,6 +741,16 @@ and read back (`mbStoreSlot`), stopping at the first failure with what was alrea
 again. Progress reads "Reading 12A", "Backing up 12A", "Writing CLONE 10", "Writing 12A". The MCP server and
 the assistant have no move tool yet (`matribox_upload_clone` and the presets' `matribox_set_model` can do it
 by hand).
+
+**Which preset plays which CLONE** (editor only). Reading all 240 presets every time the move sheet opens is
+slow, so the editor keeps an index in this browser (`localStorage` `mb.cloneUsage`, `apps/web/lib/cloneUsage.ts`):
+preset index to the CLONE slots it plays, plus the time of the last full scan. The first sheet (or a *Backup
+all*, which reads every preset anyway) fills it; afterwards the sheet lists the presets at once, says when they
+were found and offers *Scan again*. Every later whole read or write of a stored slot (save, import, copy,
+Organize, restore, the move itself) updates that preset's entry; the loaded preset's edit buffer is never
+recorded, and a write that failed part-way forgets the index (the next sheet scans again). Changes made on the
+unit or in another editor are not seen, so `mbMoveClone` still reads and backs up each listed preset before
+rewriting it: one that no longer plays a moved capture is left alone and returned in `skipped`.
 
 **User IR rename** (waveod, not captured): flag 2, cmd 0x14, `u32 slot` (0..19) + a 20-byte name,
 not answered, the clone rename's shape (`mbRenameIr`). `mbWriteIrName(link, slot, name)` posts it and
