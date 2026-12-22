@@ -34,6 +34,8 @@ Depois de ler as 198 posições, abra `Matribox-II-198.json` no mesmo painel par
 
 Em uma máquina virtual Linux isolada, o editor oficial 1.3.1 rodou pelo Wine e enviou 30.279 comandos à [Matribox II virtual](qme100-linux/virtual/README.md). Todos coincidiram com o nosso modelo, inclusive as quatro seções e o pedido de reinício. As respostas foram simuladas. Algumas tentativas pararam no meio da transmissão. O teste não comprova que seja seguro atualizar a pedaleira pelo Wine.
 
+O [cliente nativo para Linux](qme100-linux/NATIVO.md) confere a imagem e os 198 presets e permite testar a entrada e a saída do modo de atualização. A unidade física voltou à versão 1.2.1 com os 198 presets conferidos. A gravação e a recuperação continuam sem validação física.
+
 ### Efeitos do firmware 1.3.0
 
 O painel reconhece **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze**. Selecione um preset e um efeito e abra a lista de parâmetros para ver os valores iniciais. **Exportar cópia** cria um `.prst` com o bloco habilitado e mantém o original. Em firmware anterior, use apenas a exportação local. A cópia requer a versão 1.3.0 para tocar.

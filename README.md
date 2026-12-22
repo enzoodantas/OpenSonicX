@@ -32,6 +32,8 @@ Once all 198 slots are loaded, select your `Matribox-II-198.json` backup to chec
 
 We ran Sonicake’s Windows editor 1.3.1 under Wine in an isolated Linux VM. All 30,279 commands it sent to a [virtual Matribox II](qme100-linux/virtual/README.md) matched our transfer model, including all four firmware sections and the restart request. The replies were simulated. Some runs stalled. This test does not establish that updating a physical pedal through Wine is safe.
 
+The [native Linux CLI](qme100-linux/NATIVO.md) checks the image and all 198 presets and can test entry into and return from update mode. The physical rehearsal returned to 1.2.1 with no preset differences. Flash writes and recovery remain experimental.
+
 ### Firmware 1.3.0 effects
 
 The panel recognizes **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.

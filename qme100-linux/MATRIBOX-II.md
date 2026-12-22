@@ -134,6 +134,10 @@ O [laboratório Linux](virtual/README.md) executou o editor de Windows 1.3.1 sem
 
 Ao recusar o pacote 129 uma vez, observamos o reenvio do mesmo conteúdo. Ao omitir a resposta, a transmissão parou. A recusa contínua provocou mais de mil tentativas até interrompermos o ensaio. O teste opcional com `QME_FIRMWARE` compara o SHA-256 da sequência sem recusas com o valor observado no editor. O arquivo da captura permanece privado.
 
+### Cliente nativo para Linux
+
+O [guia do cliente ALSA](NATIVO.md) explica a leitura nativa, o ensaio com e sem USB e os limites da gravação experimental. No teste físico, o comando de ciclo confirmou a versão 1.2.1 e os 198 presets antes e depois de dois reinícios. Nenhuma seção de firmware foi enviada à unidade.
+
 ### O que falta validar no hardware
 
 Ainda precisamos conferir como a QME-100 física responde à seleção de seção, aos cabeçalhos, a cada pacote e aos comandos finais de uma transferência oficial. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
