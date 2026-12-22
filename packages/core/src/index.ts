@@ -72,3 +72,4 @@ export * from './tone/match.ts';
 export * from './tone/pocket-master.ts';
 export * from './tone/matribox.ts';
 export * from './tone/convert.ts';
+export * from './qme100-effects.ts';

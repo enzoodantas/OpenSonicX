@@ -4,7 +4,8 @@
  * These are direct reads. Selecting a slot is a separate MIDI action.
  */
 import { expand, collapse } from './frame.ts';
-import { QME100_BANKS, QME100_SLOTS } from './qme100.ts';
+import { QME100_BANKS, QME100_SLOTS, qme100Message } from './qme100.ts';
+import { qmeTarget } from './qme100-effects.ts';
 import type { MidiPort } from './link.ts';
 
 const PREFIX = [0xf0, 0x21, 0x25, 0x7e, 0x47, 0x50, 0x2d, 0x32];
@@ -86,35 +87,63 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
     if (bytes[0]! < 0xf0) onChannel(bytes);
     else pending?.receive(bytes);
   });
+  function exchange<T>(bytes: Uint8Array, accept: (frame: Uint8Array) => T | null): Promise<T> {
+    return new Promise((resolve, reject) => {
+      if (closed || pending) throw new Error('QME-100 unavailable');
+      function finish(value: T | null, error?: unknown) {
+        clearTimeout(timeout);
+        pending = null;
+        if (value !== null) resolve(value);
+        else reject(error);
+      }
+      const timeout = setTimeout(() => finish(null, new Error('QME-100 timeout')), 2000);
+      pending = {
+        cancel: () => finish(null, new Error('QME-100 disconnected')),
+        receive(frame) {
+          try {
+            const value = accept(frame);
+            if (value !== null) finish(value);
+          } catch (error) {
+            finish(null, error);
+          }
+        },
+      };
+      try {
+        port.send(bytes);
+      } catch (error) {
+        finish(null, error);
+      }
+    });
+  }
+
+  // Only for live selection. Both replies must match before enabling the block.
+  // Never retry a state change or send a save/upload record.
+  function editorRecord(payload: number[]) {
+    return Uint8Array.of(...PREFIX, 0x12, payload.length, 0, 0, 0, ...expand(payload), 0xf7);
+  }
   return {
-    read(slot: number): Promise<QmePreset> {
-      return new Promise((resolve, reject) => {
-        if (closed || pending) throw new Error('QME-100 unavailable');
-        const accept = qmePages(slot);
-        function finish(preset?: QmePreset, error?: unknown) {
-          clearTimeout(timeout);
-          pending = null;
-          if (preset) resolve(preset);
-          else reject(error);
-        }
-        const timeout = setTimeout(() => finish(undefined, new Error('QME-100 timeout')), 2000);
-        pending = {
-          cancel: () => finish(undefined, new Error('QME-100 disconnected')),
-          receive(frame) {
-            try {
-              const preset = accept(frame);
-              if (preset) finish(preset);
-            } catch (error) {
-              finish(undefined, error);
-            }
-          },
-        };
-        try {
-          port.send(qmeReadRequest(slot));
-        } catch (error) {
-          finish(undefined, error);
-        }
+    async read(slot: number): Promise<QmePreset> {
+      return exchange(qmeReadRequest(slot), qmePages(slot));
+    },
+    async audition(firmware: string, slot: number, block: string, code: number, channel: number) {
+      if (firmware !== '1.3.0') throw new Error('QME-100 firmware 1.3.0 required');
+      checkSlot(slot);
+      const { target } = qmeTarget(block, code);
+      const index = QME100_BLOCKS.indexOf(target);
+      const enable = qme100Message(channel, { type: 'switch', control: target, on: true });
+      const select = editorRecord([8, 16, 4, 0, 0, 0, slot, 0]);
+      await exchange(select, (frame) => (frame.length === select.length && select.every((byte, i) => byte === frame[i]) ? true : null));
+      const id = [code & 255, (code >>> 8) & 255, (code >>> 16) & 255, code >>> 24];
+      const model = [0x16, 0, 8, 0, index];
+      const update = editorRecord([0, 0, 4, 0, 1, 0, slot, 0, ...model, 127, 0, 0, ...id]);
+      const reply = editorRecord([...model, 0, 0, 0, ...id]);
+      await exchange(update, (frame) => {
+        // Two bytes in the echoed model record vary across requests.
+        if (frame.length !== reply.length || !reply.every((b, i) => (i >= 25 && i < 29 ? frame[i]! <= 15 : b === frame[i]))) return null;
+        return true;
       });
+      if (closed) throw new Error('QME-100 disconnected');
+      port.send(enable);
     },
     close() {
       closed = true;
@@ -153,4 +182,17 @@ export function qmePrst(preset: QmePreset) {
     file.subarray(0, 1255).reduce((sum, b) => sum + b, 0),
   );
   return file;
+}
+
+/** Export a new file, preserving the stored preset, its routing and inactive control fields. */
+export function qmeEffectCopy(preset: QmePreset, block: string, code: number) {
+  const { effect, target } = qmeTarget(block, code);
+  const index = QME100_BLOCKS.indexOf(target);
+  const bytes = Uint8Array.from(preset.bytes);
+  const offset = 120 + index * 72;
+  bytes[offset + 5] = 1;
+  const data = new DataView(bytes.buffer);
+  data.setUint32(offset + 8, effect.code, true);
+  for (const p of effect.controls) data.setFloat32(offset + 12 + 4 * p.id, p.initial, true);
+  return parseQmePreset(bytes);
 }

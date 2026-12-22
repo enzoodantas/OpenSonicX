@@ -22,6 +22,12 @@ Open **`dist/Matribox-II.html`** in Chrome and click **Conectar MIDI**. For the 
 3. Export one `.prst` or download all 198 as a JSON archive. This experimental export excludes IR and NAM files. Keep a separate official backup until restore has been verified.
 4. Select **Input Ch (USB)** to enable live MIDI controls for the current sound. **Load on pedal** asks for confirmation because switching discards unsaved edits. Saving to pedal memory and restoring backups are still pending.
 
+### Firmware 1.3.0 effects
+
+The panel recognizes **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.
+
+**Try on pedal** is experimental. Check **GLOBAL → About** before confirming the firmware version manually. Auditioning reloads the preset, switches the model and sends an enable command. Unsaved changes are lost. Use SAVE on the pedal for permanent storage. Model switching has been tested in simulation. The panel does not install firmware.
+
 Protocol work draws on [Phellipe Andrade’s MIT-licensed implementation](https://github.com/phellipeandrade/matribox-ii-mcp-server). See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Original OpenSonicX project

@@ -1,6 +1,6 @@
 # Sonicake Matribox II (QME-100) no Linux
 
-Em 21/12/2026, o Ubuntu 26.04.1 LTS reconheceu a Sonicake Matribox II via USB com o driver `snd-usb-audio`. O sistema expôs áudio e MIDI no modo esperado. Em 22/12/2026, confirmamos a leitura de presets por USB MIDI. A versão instalada ainda precisa de confirmação em GLOBAL → About.
+Em 21/12/2026, o Ubuntu 26.04.1 LTS reconheceu a Sonicake Matribox II via USB com o driver `snd-usb-audio`. O sistema expôs áudio e MIDI no modo esperado. Em 22/12/2026, confirmamos a leitura de presets por USB MIDI. A unidade de teste indica 1.2.1 em GLOBAL → About.
 
 ## Diagnóstico da conexão
 
@@ -62,11 +62,29 @@ A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador fi
 
 ## Atualização da pedaleira
 
-A [página oficial da QME-100](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) lista o firmware e o editor 1.3.0, lançados em 03/06/2026. O editor está disponível para Windows e macOS.
+A [página oficial da QME-100](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) lista o firmware 1.3.0 de 03/06/2026. A página identifica o editor como 1.3.0, mas o arquivo de Windows disponível pelo link contém o editor 1.3.1 e as notas de 25/07/2026. A Sonicake disponibiliza o editor para Windows e macOS.
+
+No Linux, o editor oficial 1.3.1 detectou a unidade nos testes com Wine 9.21 e 10.0, mas a conexão expirou durante a inicialização. Nenhuma transferência de firmware foi iniciada. Para atualizar, use o editor oficial em um sistema compatível e o arquivo da QME-100. A atualização pode alterar ou apagar presets. Preserve também os arquivos originais de IR e NAM.
 
 - Para conferir a versão, abra **GLOBAL → About**. Se já aparecer 1.3.0, a unidade está na versão mais recente publicada na data da consulta.
 - Se for anterior, faça backup dos presets e use o editor e o firmware oficiais da QME-100. No Windows 11, consulte primeiro o aviso na página de downloads. Após atualizar, a Sonicake orienta recalibrar o pedal de expressão integrado em **GLOBAL → EXP Calibrate**.
 - As [notas do firmware](https://cdn.shopify.com/s/files/1/0100/1950/4185/files/Matribox_II_Firmware_Release_Note_2e13013e-a013-40e8-a338-6410995081f2.pdf?v=1780541705) listam Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze. O tempo global mantém o BPM entre presets. As [notas do editor](https://cdn.shopify.com/s/files/1/0100/1950/4185/files/Matribox_II_Software_Release_Note.pdf?v=1780541676) confirmam que o módulo AMP pode carregar capturas NAM e compartilha os espaços de armazenamento com FX2.
+
+## Efeitos da versão 1.3.0
+
+| Bloco | Modelos | Código decimal |
+| --- | --- | --- |
+| FX1 ou FX2 | Digi Octa | 16777286 |
+| NR | Gate 3 | 33 |
+| MOD | Leslee ou Auto Swell | 67108906 ou 67108909 |
+| DLY | Ice Delay | 184549420 |
+| RVB | Haze | 201326613 |
+
+O painel inclui a identificação desses seis modelos mesmo sem XML. Conferimos os 49 campos de controle das sete combinações de modelo e bloco contra o catálogo da versão 1.3.1. **Exportar cópia** habilita o bloco, troca seu identificador e preenche os controles com os valores iniciais. Os outros blocos ficam intactos. Cada cópia parte do preset salvo. Os arquivos gerados foram conferidos localmente e ainda precisam de validação de importação no editor oficial.
+
+Para incluir o catálogo completo na edição portátil pessoal, use `QME_CATALOG="/caminho/absoluto/algorithm.xml" npm run build:qme100 -w @pocket-master/web`. O HTML resultante contém seu XML. Mantenha-o local.
+
+Só marque a confirmação da versão quando **GLOBAL → About** indicar 1.3.0. O painel depende dessa informação manual. Selecione o canal MIDI e aguarde o fim da leitura. Ao confirmar **Testar na pedaleira**, o painel recarrega a posição, aguarda o eco da seleção, envia a troca de modelo e aguarda a resposta antes de ativar o bloco via CC. Sem resposta, interrompe o teste. A prévia da cadeia continua mostrando o timbre salvo. Confira a pedaleira antes de usar SAVE. O teste ao vivo foi validado em simulação.
 
 ## Procedência do OpenSonicX
 

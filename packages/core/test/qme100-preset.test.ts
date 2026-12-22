@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import { expand, collapse } from '../src/frame.ts';
-import { parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest } from '../src/qme100-preset.ts';
+import { QME130_EFFECTS, qmeEffect } from '../src/qme100-effects.ts';
+import { qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest } from '../src/qme100-preset.ts';
 import type { MidiPort } from '../src/link.ts';
 
 function fixture() {
@@ -108,4 +109,71 @@ test('QME-100 handles channel messages separately, serializes reads and disconne
   await assert.rejects(pending, /disconnected/);
   await assert.rejects(reader.read(2), /unavailable/);
   assert.equal(receive, null);
+});
+
+test('firmware 1.3.0 copies change just the requested block, in storage order', () => {
+  const original = parseQmePreset(fixture());
+  assert.equal(QME130_EFFECTS.length, 6);
+  assert.equal(qmeEffect('FX2', 16777286)?.name, 'Digi Octa');
+  assert.equal(qmeEffect('MOD', 67108906)?.name, 'Leslee');
+  assert.equal(qmeEffect('DLY', 184549420)?.controls[5]?.menu.get(2), 'Right');
+  assert.equal(qmeEffect('NR', 33)?.name, 'Gate 3');
+  assert.equal(qmeEffect('MOD', 67108909)?.name, 'Auto Swell');
+  assert.equal(qmeEffect('RVB', 201326613)?.name, 'Haze');
+  assert.throws(() => qmeEffectCopy(original, 'AMP', 33));
+  for (const effect of QME130_EFFECTS)
+    for (const block of effect.blocks) {
+      const copy = qmeEffectCopy(original, block, effect.code);
+      const changed = copy.chain.find((b) => b.id === block)!;
+      assert.equal(changed.algorithm, effect.code);
+      assert.equal(changed.enabled, true);
+      for (const control of effect.controls) assert.equal(changed.parameters[control.id], Math.fround(control.initial));
+      assert.deepEqual(
+        copy.chain.filter((b) => b.id !== block),
+        original.chain.filter((b) => b.id !== block),
+      );
+      assert.deepEqual(copy.bytes.slice(984), original.bytes.slice(984));
+      const file = qmePrst(copy);
+      assert.equal(new DataView(file.buffer).getUint32(1247), crc32(file.slice(55, 1247)));
+    }
+  assert.deepEqual(original.bytes, fixture());
+});
+
+test('audition blocks old firmware, unknown model/slot, wrong acknowledgments and persistent writes', async () => {
+  let receiver: Parameters<MidiPort['listen']>[0] = null;
+  const sent: Uint8Array[] = [];
+  const port: MidiPort = {
+    listen(fn) {
+      receiver = fn;
+    },
+    send(bytes) {
+      sent.push(bytes);
+    },
+  };
+  const deliver = (bytes: Uint8Array) => receiver?.(bytes);
+  const link = qmeReader(port, () => {});
+  for (const version of ['1.2.1', '1.3.1', '']) await assert.rejects(link.audition(version, 197, 'NR', 33, 1));
+  await assert.rejects(link.audition('1.3.0', 197, 'AMP', 33, 1));
+  await assert.rejects(link.audition('1.3.0', 197, 'NR', 33, 0));
+  await assert.rejects(link.audition('1.3.0', 198, 'NR', 33, 1));
+  assert.equal(sent.length, 0);
+  const testModel = link.audition('1.3.0', 197, 'NR', 33, 1);
+  assert.deepEqual([...collapse(sent[0]!.subarray(13, -1))], [8, 16, 4, 0, 0, 0, 197, 0]);
+  deliver(qmeReadRequest(197));
+  assert.equal(sent.length, 1);
+  deliver(sent[0]!);
+  await Promise.resolve();
+  assert.deepEqual([...collapse(sent[1]!.subarray(13, -1))], [0, 0, 4, 0, 1, 0, 197, 0, 22, 0, 8, 0, 5, 127, 0, 0, 33, 0, 0, 0]);
+  const ack = (code: number) => Uint8Array.of(...sent[0]!.slice(0, 9), 12, 0, 0, 0, ...expand([22, 0, 8, 0, 5, 0, 128, 255, code, 0, 0, 0]), 247);
+  deliver(ack(34));
+  await Promise.resolve();
+  assert.equal(sent.length, 2);
+  deliver(ack(33));
+  await testModel;
+  assert.deepEqual([...sent[2]!], [176, 51, 127]);
+  assert.equal(sent.length, 3);
+  const interrupted = link.audition('1.3.0', 0, 'NR', 33, 1);
+  link.close();
+  await assert.rejects(interrupted, /disconnected/);
+  assert.equal(sent.length, 4);
 });

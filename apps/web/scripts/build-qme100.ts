@@ -9,6 +9,8 @@ const result = await build({
   absWorkingDir: fileURLToPath(root),
   entryPoints: ['apps/web/scripts/qme100-portable.tsx'],
   tsconfig: 'apps/web/tsconfig.json',
+  // Opt in only for a personal build. Do not distribute the manufacturer's XML.
+  define: { __QME_CATALOG__: JSON.stringify(process.env.QME_CATALOG ? readFileSync(process.env.QME_CATALOG, 'utf8') : '') },
   bundle: true,
   minify: true,
   jsx: 'automatic',

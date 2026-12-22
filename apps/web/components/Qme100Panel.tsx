@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { qmeLabel, QME100_SLOTS, QME100_SWITCHES, QME100_LEVELS, qme100Message, toHex, type MidiPort, type Qme100Command } from '@pocket-master/core';
+import { qmeEffect, qmeLabel, QME100_SLOTS, QME100_SWITCHES, QME100_LEVELS, qme100Message, toHex, type MidiPort, type Qme100Command } from '@pocket-master/core';
 import { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { QmeLibrary, StoredChain } from './QmeLibrary';
+import type { QmeCatalog } from '@/lib/qmeCatalog';
+import { QmeEffects } from './QmeEffects';
 import { Qme100Pedal } from './Qme100Pedal';
 import { Dialog } from './Dialog';
 import { useI18n } from './I18n';
@@ -13,7 +15,7 @@ type Level = keyof typeof QME100_LEVELS;
 const switches = Object.keys(QME100_SWITCHES) as Switch[];
 const levels = Object.keys(QME100_LEVELS) as Level[];
 
-export function Qme100Panel({ port }: { port: MidiPort }) {
+export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?: QmeCatalog | null }) {
   const { t } = useI18n();
   const library = useQmeLibrary(port);
   const [channel, setChannel] = useState(0);
@@ -92,7 +94,22 @@ export function Qme100Panel({ port }: { port: MidiPort }) {
             <p>{channel ? t('qme.note') : t('qme.setup')}</p>
           </div>
         </header>
-        {current && <StoredChain preset={current} canLoad={!!channel && !library.reading} load={() => setConfirm(true)} />}
+        {current && <StoredChain bundled={catalog} preset={current} canLoad={!!channel && !library.reading} load={() => setConfirm(true)} />}
+        {current && (
+          <QmeEffects
+            key={`fx-${slot}`}
+            preset={current}
+            ready={!!channel && !library.reading}
+            audition={async (firmware, block, code) => {
+              setStates({});
+              setLoaded(null);
+              setSent('—');
+              await library.audition(firmware, slot, block, code, channel);
+              setLoaded(slot);
+              setSent(`${qmeLabel(slot)} · ${block} · ${qmeEffect(block, code)?.name}`);
+            }}
+          />
+        )}
         <Dialog open={confirm} title={`${t('qme.load')} · ${qmeLabel(slot)}`} onClose={() => setConfirm(false)}>
           <p>{t('qme.warning')}</p>
           <div className="qme-row">

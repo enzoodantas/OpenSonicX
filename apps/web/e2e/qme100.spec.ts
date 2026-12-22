@@ -44,6 +44,7 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
   await page.locator('.qme-list button').nth(1).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.qme-lcd b')).toHaveText('01B Demo 2');
+  await expect(page.locator('.qme-fx')).toHaveCount(1);
   const model = page.locator('.qme-scene');
   await model.press('ArrowRight');
   await expect(page.locator('.qme-body')).toHaveAttribute('style', /rotateZ\(-5deg\)/);
@@ -53,7 +54,7 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
   await loadCatalog('<bad>');
   await expect(page.locator('.qme-saved [role=alert]')).toBeVisible();
   await loadCatalog('<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo amp"><Knob ID="1" idx="0" Name="Gain" Suffix="dB"/></Alg></Catalog></Root>');
-  await expect(page.locator('.qme-params dd')).toHaveText('6.5 dB');
+  await expect(page.locator('.qme-saved .qme-params dd')).toHaveText('6.5 dB');
   await page.locator('.qme-heading select').selectOption('2');
   await page.locator('.qme-saved .qme-load').click();
   await page.locator('dialog[open]').getByText('Cancel').click();
@@ -70,4 +71,44 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
     ]);
   await page.evaluate((name) => window.__midi.unplug(name), port);
   await expect(page.locator('.qme-grid')).toHaveCount(0);
+});
+
+test('1.3.0 models can be exported offline and require explicit confirmation to audition', async ({ page }) => {
+  const changes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] === 17) return savedSlot(collapse(bytes.subarray(13, -1))[6]!);
+        changes.push([...bytes]);
+        if (bytes[8] !== 18) return [];
+        const data = collapse(bytes.subarray(13, -1));
+        if (data[0] === 8) return [bytes];
+        return [Uint8Array.of(...bytes.slice(0, 9), 12, 0, 0, 0, ...expand([22, 0, 8, 0, 10, 0, 9, 10, ...data.slice(-4)]), 247)];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  const fx = page.locator('.qme-fx');
+  await expect(fx.locator('.qme-models button')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('.qme-heading select').selectOption('1');
+  await fx.locator('.qme-models button').filter({ hasText: 'Haze' }).click();
+  await fx.locator('summary').click();
+  await expect(fx.locator('dd').nth(1)).toHaveText('100 ms');
+  const download = page.waitForEvent('download');
+  await fx.getByText(/Export copy/).click();
+  expect((await download).suggestedFilename()).toBe('01A-RVB-Haze-v130.prst');
+  const preview = fx.locator(':scope > .qme-row > .qme-load');
+  await expect(preview).toBeDisabled();
+  await fx.getByRole('checkbox').check();
+  await preview.click();
+  await fx.locator('dialog[open]').getByText('Cancel').click();
+  expect(changes).toEqual([]);
+  await preview.click();
+  await fx.locator('dialog[open] .qme-load').click();
+  await expect(fx.getByRole('status')).toBeVisible();
+  await expect.poll(() => changes.length).toBe(3);
+  expect(changes[2]).toEqual([176, 56, 127]);
 });

@@ -12,7 +12,10 @@ function numberAttribute(element: Element, key: string) {
 
 export async function readQmeCatalog(file: File): Promise<QmeCatalog> {
   if (file.size > 8 * 1024 * 1024) throw new Error('Oversize catalog');
-  const xml = await file.text();
+  return parseQmeCatalog(await file.text());
+}
+
+export function parseQmeCatalog(xml: string): QmeCatalog {
   if (/<!DOCTYPE/i.test(xml)) throw new Error('Unexpected document type');
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.querySelector('parsererror')) throw new Error('Invalid XML');

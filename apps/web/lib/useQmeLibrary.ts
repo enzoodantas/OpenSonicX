@@ -61,5 +61,11 @@ export function useQmeLibrary(port: MidiPort) {
     };
   }, [port, scan]);
 
-  return { presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  async function audition(firmware: string, slot: number, block: string, code: number, channel: number) {
+    const link = reader.current;
+    if (!link || job.current || reading) throw new Error('QME-100 unavailable');
+    await link.audition(firmware, slot, block, code, channel);
+  }
+
+  return { audition, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
 }

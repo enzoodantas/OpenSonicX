@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { QME100_COUNT, qmeLabel, qmePrst, type QmePreset } from '@pocket-master/core';
+import { QME100_COUNT, qmeEffect, qmeLabel, qmePrst, type QmePreset } from '@pocket-master/core';
 import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
@@ -81,10 +81,10 @@ const colors: Record<string, string> = {
   VOL: '#b2bbc9',
 };
 
-export function StoredChain({ preset, load, canLoad }: { preset: QmePreset; load: () => void; canLoad: boolean }) {
+export function StoredChain({ preset, load, canLoad, bundled = null }: { bundled?: QmeCatalog | null; preset: QmePreset; load: () => void; canLoad: boolean }) {
   const { t } = useI18n();
   const [block, setBlock] = useState('AMP');
-  const [catalog, setCatalog] = useState<QmeCatalog | null>(null);
+  const [catalog, setCatalog] = useState<QmeCatalog | null>(bundled);
   const [invalid, setInvalid] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   async function openCatalog(file: File) {
@@ -96,7 +96,7 @@ export function StoredChain({ preset, load, canLoad }: { preset: QmePreset; load
     }
   }
   const selected = preset.chain.find((b) => b.id === block)!;
-  const model = catalog?.get(`${selected.id}:${selected.algorithm}`);
+  const model = catalog?.get(`${selected.id}:${selected.algorithm}`) ?? qmeEffect(selected.id, selected.algorithm);
   const label = qmeLabel(preset.slot);
   function saveFile() {
     const name = preset.name.replace(/[^\p{L}\p{N} _-]/gu, '_');

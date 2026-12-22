@@ -6,6 +6,11 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { isQme100Port, type MidiPort } from '@pocket-master/core';
 import { findPedal, openMidi, webMidiPort } from '@/lib/midi';
 
+import { parseQmeCatalog } from '@/lib/qmeCatalog';
+
+declare const __QME_CATALOG__: string;
+const bundled = __QME_CATALOG__ ? parseQmeCatalog(__QME_CATALOG__) : null;
+
 function App() {
   const [access, setAccess] = useState<MIDIAccess | null>(null);
   const [port, setPort] = useState<MidiPort | null>(null);
@@ -71,7 +76,7 @@ function App() {
         </div>
       </header>
       {port ? (
-        <Qme100Panel port={port} />
+        <Qme100Panel port={port} catalog={bundled} />
       ) : (
         <main className="qme">
           <div>
