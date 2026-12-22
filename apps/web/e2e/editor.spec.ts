@@ -505,3 +505,10 @@ test('restoring all lists the slots that change and counts the ones that do not'
   await expect(list.locator('.changes li').first()).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 });
+
+test('a sidebar double-click loads the Pocket Master preset once', async ({ page, pedal }) => {
+  await connect(page, pedal);
+  await page.getByRole('button', { name: /Load P10/ }).dblclick();
+  await expect(page.getByRole('heading', { name: /P10\s*THR-CLEAN/ })).toBeVisible();
+  expect(pedal.pedal.received.filter((command) => command === 'select 9')).toHaveLength(1);
+});

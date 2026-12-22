@@ -27,7 +27,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
   const changed = live.last;
   const lastLabel =
     changed?.type === 'switch' ? `${changed.control === 'tuner' ? t('action.tuner') : changed.control} · ${t(changed.on ? 'block.on' : 'block.off')}` : changed ? `CTRL ${changed.index}` : null;
-  const [confirm, setConfirm] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
   const [sent, setSent] = useState('—');
   const current = library.presets[slot];
   const [error, setError] = useState(false);
@@ -47,7 +47,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
     );
 
   const applicationReady = !!library.firmware || library.presets.length > 0;
-  function send(command: Qme100Command, label: string) {
+  function send(command: Qme100Command, label: string, target = slot) {
     if (!channel || !applicationReady || library.reading) return;
     try {
       const bytes = qme100Message(channel, command);
@@ -55,8 +55,9 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
       setError(false);
       setSent(`${label} · ${toHex(bytes)}`);
       if (command.type === 'preset') {
-        library.commandSent({ type: 'preset', slot });
-        setLoaded(slot);
+        library.commandSent({ type: 'preset', slot: target });
+        setSlot(null);
+        setLoaded(target);
       }
       if (command.type === 'switch') {
         library.commandSent(command);
@@ -64,6 +65,38 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
     } catch {
       setError(true);
     }
+  }
+
+  const channelPicker = (
+    <label>
+      {t('qme.channel')}
+      <select
+        value={channel}
+        onChange={(e) => {
+          setChannel(Number(e.target.value));
+          library.clearSent();
+          setSent('—');
+          setLoaded(null);
+        }}
+      >
+        <option value={0}>{t('qme.choose')}</option>
+        {Array.from({ length: 16 }, (_, i) => (
+          <option key={i} value={i + 1}>
+            {i + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
+  function recall(target: number) {
+    send({ type: 'preset', bank: Math.floor(target / 3) + 1, slot: QME100_SLOTS[target % 3]! }, qmeLabel(target), target);
+  }
+
+  function shortcut(target: number, direct: boolean) {
+    if (library.reading || !library.presets[target]) return;
+    if (channel && direct && target !== live.slot) recall(target);
+    else setPending(target);
   }
 
   function toggle(control: Switch) {
@@ -93,7 +126,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
 
   return (
     <main className="qme">
-      <QmeLibrary library={library} selected={slot} select={(next) => setSlot(next === live.slot ? null : next)} />
+      <QmeLibrary load={shortcut} library={library} selected={slot} select={(next) => setSlot(next === live.slot ? null : next)} />
       <div className="qme-console">
         <header>
           <Qme100Pedal expression={live.expression} pulse={live.pulse} switches={live.switches} label={current ? `${qmeLabel(slot)} ${current.name}` : 'MATRIBOX II'} />
@@ -111,31 +144,13 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
                 </strong>
               )}
             </div>
-            <label>
-              {t('qme.channel')}
-              <select
-                value={channel}
-                onChange={(e) => {
-                  setChannel(Number(e.target.value));
-                  library.clearSent();
-                  setSent('—');
-                  setLoaded(null);
-                }}
-              >
-                <option value={0}>{t('qme.choose')}</option>
-                {Array.from({ length: 16 }, (_, i) => (
-                  <option key={i} value={i + 1}>
-                    {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {channelPicker}
             <p>{channel ? t('qme.note') : t('qme.setup')}</p>
             <QmeGlobals library={library} />
           </div>
         </header>
         <QmeFirmware version={library.firmware} presets={library.presets} />
-        {current && <StoredChain switches={live.slot === slot ? live.switches : undefined} bundled={catalog} preset={current} canLoad={!!channel && !library.reading} load={() => setConfirm(true)} />}
+        {current && <StoredChain switches={live.slot === slot ? live.switches : undefined} bundled={catalog} preset={current} canLoad={!library.reading} load={() => setPending(slot)} />}
         {current && (
           <QmeEffects
             key={`fx-${slot}`}
@@ -152,18 +167,21 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
             }}
           />
         )}
-        <Dialog open={confirm} title={`${t('qme.load')} · ${qmeLabel(slot)}`} onClose={() => setConfirm(false)}>
+        <Dialog open={pending !== null} title={pending === null ? '' : `${t('qme.load')} · ${qmeLabel(pending)} ${library.presets[pending]?.name ?? ''}`} onClose={() => setPending(null)}>
+          {pending !== null && channelPicker}
+          {!channel && <p>{t('qme.setup')}</p>}
           <p>{t('qme.warning')}</p>
           <div className="qme-row">
-            <button type="button" onClick={() => setConfirm(false)}>
+            <button type="button" onClick={() => setPending(null)}>
               {t('action.cancel')}
             </button>
             <button
               type="button"
               className="qme-load"
+              disabled={!channel || library.reading || pending === null}
               onClick={() => {
-                setConfirm(false);
-                send({ type: 'preset', bank: Math.floor(slot / 3) + 1, slot: QME100_SLOTS[slot % 3]! }, qmeLabel(slot));
+                if (pending !== null) recall(pending);
+                setPending(null);
               }}
             >
               {t('qme.load')}

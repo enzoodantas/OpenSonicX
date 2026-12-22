@@ -1,4 +1,4 @@
-import { mbReadPresetTempo, parseMbPreset, toHex, wrapMbMessage } from '@pocket-master/core';
+import { mbReadPresetTempo, mbSelectPreset, parseMbPreset, toHex, wrapMbMessage } from '@pocket-master/core';
 import { type FakeMatribox, replyFrames } from '../../../packages/core/test/fake-matribox.ts';
 import type { Page } from '@playwright/test';
 import { blockPanel, connectMatribox, expect, MODELS, openDock, optionName, settled, test, openPresetSettings, openTempo } from './matribox-fixtures.ts';
@@ -202,4 +202,13 @@ test('the Pro model switches presets and banks, then runs the mapped stomp switc
   await page.keyboard.press('Escape');
   await model.locator('.pro-lower button').last().click();
   await expect(page.locator('#ws-global')).toBeVisible();
+});
+
+test('a sidebar double-click loads the Pro preset once', async ({ page, unit }) => {
+  await connectMatribox(page);
+  await page.getByRole('button', { name: /Load 17D/ }).dblclick();
+  await expect(page.locator('.pro-lcd')).toContainText('17D');
+  await settled(unit);
+  const request = toHex(mbSelectPreset(67)).replaceAll(' ', '').toLowerCase();
+  expect(unit.received.filter((frame) => frame === request)).toHaveLength(1);
 });

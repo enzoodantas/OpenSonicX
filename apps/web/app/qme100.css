@@ -150,6 +150,11 @@
 .qme-library .qme-row button { flex: 1; font-size: .83rem; min-height: 34px; padding: 5px; }
 .qme-library input { flex-shrink: 0; font-size: .85rem; }
 .qme-library code, .qme-saved code { color: var(--ws-amber); font-family: var(--font-readout-stack); }
+.qme-shortcut { grid-column: 1 / -1; display: grid; gap: 6px; }
+.qme-shortcut p { margin: 0; font-size: .8rem; line-height: 1.35; }
+.qme-shortcut label { display: flex; align-items: center; cursor: pointer; font-size: .8rem; color: var(--ws-ink); }
+.qme-shortcut input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--ws-amber); }
+.qme-shortcut label + p { color: var(--ws-amber); }
 .qme-list { overflow-y: auto; scrollbar-width: thin; }
 .qme-list button {
   display: flex; align-items: center; width: 100%; gap: 12px; min-height: 36px; text-align: left;

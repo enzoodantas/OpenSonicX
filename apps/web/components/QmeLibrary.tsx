@@ -10,8 +10,9 @@ import { ModuleIcon } from './ModuleIcon';
 
 type Library = ReturnType<typeof useQmeLibrary>;
 
-export function QmeLibrary({ library, selected, select }: { library: Library; selected: number; select: (slot: number | null) => void }) {
+export function QmeLibrary({ library, selected, select, load }: { load: (slot: number, direct: boolean) => void; library: Library; selected: number; select: (slot: number | null) => void }) {
   const { t } = useI18n();
+  const [direct, setDirect] = useState(false);
   const [search, setSearch] = useState('');
   const { presets, reading, failed, stop, scan } = library;
   const full = presets.length === QME100_COUNT;
@@ -52,9 +53,32 @@ export function QmeLibrary({ library, selected, select }: { library: Library; se
       </div>
       {failed !== null && <p role="alert">{t('qme.failed', { slot: qmeLabel(failed) })}</p>}
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('qme.search')} placeholder={t('qme.search')} />
+      <div className="qme-shortcut">
+        <p>{t(reading ? 'qme.progress' : 'qme.shortcut')}</p>
+        <label>
+          <input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+          {t('qme.direct')}
+        </label>
+        {direct && <p>{t('qme.warning')}</p>}
+      </div>
       <div className="qme-list">
         {matches.map((p) => (
-          <button key={p.slot} type="button" aria-current={p.slot === selected} onClick={() => select(p.slot)}>
+          <button
+            key={p.slot}
+            type="button"
+            aria-current={p.slot === selected}
+            onClick={() => select(p.slot)}
+            onDoubleClick={() => {
+              if (!reading) load(p.slot, direct);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.repeat && !reading) {
+                event.preventDefault();
+                select(p.slot);
+                load(p.slot, direct);
+              }
+            }}
+          >
             <code>{qmeLabel(p.slot)}</code>
             <span>{p.name || '—'}</span>
           </button>

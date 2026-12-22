@@ -32,7 +32,7 @@ O indicador EXP acende durante o movimento. A Pro informa que o pedal se moveu, 
 1. Conecte a pedaleira por USB. Em **GLOBAL → USB Audio**, escolha **6-in/4-out**. Em **MIDI In Source**, escolha **USB Only** ou **Mixed**. Permita o acesso MIDI com SysEx no navegador.
 2. O painel lê **01A a 66C** sem trocar o som. Pesquise pelo nome ou pela posição e selecione um bloco para consultar a cadeia salva. Para ver nomes de modelos e parâmetros, abra sua cópia do `algorithm.xml` da Matribox II. O arquivo fica no navegador.
 3. Exporte um `.prst` ou baixe os 198 presets juntos em JSON. Essa exportação experimental exclui os arquivos IR e NAM. Mantenha também o backup do editor oficial até validarmos a restauração.
-4. Escolha o canal de **Input Ch (USB)** para liberar os controles MIDI do som atual. **Carregar na pedaleira** pede confirmação porque a troca descarta edições pendentes. A gravação na memória e a restauração de backups ainda estão em desenvolvimento.
+4. Escolha o canal de **Input Ch (USB)** para liberar os controles MIDI do som atual. Um clique na lista mostra a prévia. Use **duplo clique** ou **Enter** para carregar e escolha o canal MIDI USB na confirmação. Ative **Troca direta nesta sessão** para pular a confirmação ao mudar de preset. Salve as edições na pedaleira antes de trocar, pois a troca descarta alterações pendentes. A gravação na memória e a restauração de backups ainda estão em desenvolvimento.
 
 ### Firmware da QME-100 no Linux
 

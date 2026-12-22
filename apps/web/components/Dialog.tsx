@@ -27,7 +27,9 @@ export function Dialog({ open, title, onClose, locked = false, children }: Props
       ref={ref}
       className="sheet"
       aria-labelledby={titleId}
-      onClose={() => {
+      onClose={(event) => {
+        // A previous close event may arrive after a keyboard shortcut has reopened the dialog.
+        if (event.currentTarget.open) return;
         // The browser can close a modal on its own (a second Escape). Keep it open while locked,
         // otherwise tell the parent so its state matches.
         if (locked && ref.current && !ref.current.open) ref.current.showModal();

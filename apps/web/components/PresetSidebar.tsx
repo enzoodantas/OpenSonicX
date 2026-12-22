@@ -88,7 +88,9 @@ export function PresetSidebar({ names, current, modified, disabled, onReadNames,
                       disabled={disabled}
                       aria-current={p.i === current ? 'true' : undefined}
                       aria-label={t('presets.loadAria', { label: p.label, name: p.name })}
-                      onClick={() => choose(p.i)}
+                      onClick={(event) => {
+                        if (event.detail <= 1) choose(p.i);
+                      }}
                     >
                       <span className="sidebar-badge">{p.label}</span>
                       <span className="sidebar-name">{p.name}</span>

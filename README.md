@@ -32,7 +32,7 @@ The EXP indicator lights during movement. The Pro sends a motion notice without 
 1. Connect by USB. Set **GLOBAL → USB Audio → 6-in/4-out** and **MIDI In Source → USB Only** or **Mixed**. Allow MIDI with SysEx in the browser.
 2. The panel reads **01A–66C** without switching sounds. Filter by name or slot and inspect a block in the stored chain. Optionally open your own Matribox II `algorithm.xml` for model and parameter names. The file stays local.
 3. Export one `.prst` or download all 198 as a JSON archive. This experimental export excludes IR and NAM files. Keep a separate official backup until restore has been verified.
-4. Select **Input Ch (USB)** to enable live MIDI controls for the current sound. **Load on pedal** asks for confirmation because switching discards unsaved edits. Saving to pedal memory and restoring backups are still pending.
+4. Select **Input Ch (USB)** to enable live MIDI controls for the current sound. Click once to preview. **Double-click** or press **Enter** to load and choose the USB MIDI channel in the confirmation dialog. Enable **Skip confirmation this session** for direct switching between presets. Save edits on the pedal first, as switching discards unsaved changes. Saving to pedal memory and restoring backups are still pending.
 
 ### QME-100 firmware on Linux
 

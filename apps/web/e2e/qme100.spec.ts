@@ -326,3 +326,48 @@ test('global settings read back only edited fields and detect an external change
   await form.getByRole('button', { name: 'Close' }).click();
   await expect(form).not.toBeVisible();
 });
+
+test('QME-100 shortcuts preview, confirm and send exactly one recall on the selected channel', async ({ page }) => {
+  const sent: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] === 17) return bytes.length === 22 ? versionPages(3, 0) : savedSlot(collapse(bytes.subarray(13, -1))[6]!);
+        sent.push([...bytes]);
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  const rows = page.locator('.qme-list button');
+  const dialog = page.locator('dialog[open]');
+  await rows.nth(1).dblclick();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await rows.nth(1).dblclick();
+  await expect(dialog).toContainText('01B Demo 2');
+  await expect(dialog.locator('.qme-load')).toBeDisabled();
+  await dialog.locator('select').selectOption('2');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual([]);
+  await rows.nth(1).press('Enter');
+  await dialog.locator('.qme-load').click();
+  await expect.poll(() => sent).toEqual([[177, 0, 0, 193, 1]]);
+  await page.locator('.qme-shortcut input').check();
+  await rows.first().click();
+  await expect(page.locator('.qme-live')).toContainText('01B');
+  await rows.first().dblclick();
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      [177, 0, 0, 193, 1],
+      [177, 0, 0, 193, 0],
+    ]);
+  await expect(page.locator('.qme-live')).toContainText('01A');
+  await rows.first().dblclick();
+  await expect(dialog).toContainText('01A Demo 1');
+  expect(sent).toHaveLength(2);
+});
