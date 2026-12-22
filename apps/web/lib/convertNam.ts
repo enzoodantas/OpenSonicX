@@ -36,7 +36,7 @@ function stopAll(): void {
 }
 
 // Built from lib/convert.worker.ts by `npm run build:worker` (Turbopack does not bundle workers).
-const newWorker = () => new Worker(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/convert-worker.js`, { type: 'module' });
+const newWorker = () => new Worker(process.env.NEXT_PUBLIC_CONVERT_WORKER_SRC ?? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/convert-worker.js`, { type: 'module' });
 
 function runJob<T>(message: unknown, transfer: Transferable[] = []): Promise<T> {
   return new Promise((resolve, reject) => {

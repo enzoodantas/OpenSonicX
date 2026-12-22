@@ -148,6 +148,8 @@ export interface MbCloneUser {
 
 /** The Matribox II Pro editor's state and actions over its open MIDI ports. */
 export function useMatribox(port: MidiPort | null) {
+  // Keep motion feedback local to the model while the edit buffer settles.
+  const expressionIndicator = useRef<((moving: boolean) => void) | null>(null);
   const [state, setState] = useState<MatriboxState>(INITIAL);
   /** The state as last rendered, for writes queued earlier (a knob's model when its value goes out). */
   const stateRef = useRef(state);
@@ -250,9 +252,11 @@ export function useMatribox(port: MidiPort | null) {
         return;
       }
       if (notice.kind === 'expression') {
+        expressionIndicator.current?.(true);
         if (expressionTimer.current) clearTimeout(expressionTimer.current);
         expressionTimer.current = setTimeout(() => {
           expressionTimer.current = null;
+          expressionIndicator.current?.(false);
           void run('Loading', async (unit) => {
             await reloadLoaded(unit);
           });
@@ -815,6 +819,7 @@ export function useMatribox(port: MidiPort | null) {
   const readOnly = state.formatReasons !== null && !state.writeAllowed;
   return {
     ...state,
+    expressionIndicator,
     /** True while the unit's format is unknown and writing is not allowed: the controls show disabled. */
     readOnly,
     /** Busy or read-only: no control that writes can be used. */

@@ -252,6 +252,7 @@
 .mb-ps-tile input { position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; margin: 0; accent-color: var(--ws-amber); cursor: pointer; }
 .mb-ps-tile-module { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
 .mb-ps-tile-model { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--label-2); }
+:root[data-theme='light'] .mb-ps-tile.is-held .mb-ps-tile-model { color: var(--label); }
 .mb-ps-tile.is-held { border-color: var(--tint); box-shadow: 0 0 0 1px var(--tint), 0 0 12px color-mix(in srgb, var(--tint) 30%, transparent); }
 /* Lit: the CTRL holds the block and it is on now (the LED of its chain tile). */
 .mb-ps-tile.is-lit::after { content: ''; position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 6px var(--tint); }

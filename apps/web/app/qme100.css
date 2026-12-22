@@ -55,15 +55,19 @@
 }
 
 /* Local 3D illustration. All dimensions follow the width of the stage. */
-.qme .qme-scene {
+.qme-stage {
+  position: relative;
   display: grid; place-items: center; container-type: inline-size; padding: 0; width: 100%; aspect-ratio: 1.92;
   perspective: 820px; border: 0; background: transparent; cursor: grab; touch-action: none; user-select: none;
   font-family: system-ui,sans-serif; color: #eee; isolation: isolate;
 }
+.qme-stage button.qme-scene { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: none; touch-action: none; cursor: grab; }
+.qme-stage .qme-face { inset: 0; }
+.qme-stage .qme-body { pointer-events: none; }
 .qme button.qme-scene:enabled { cursor: grab; }
 .qme button.qme-scene:active { cursor: grabbing; }
-.qme-scene span { display: block; position: absolute; transform-style: preserve-3d; }
-.qme-scene .qme-body {
+.qme-stage span { display: block; position: absolute; transform-style: preserve-3d; }
+.qme-stage .qme-body {
   position: relative; width: 80cqw; height: 41cqw; border-radius: 1cqw; background: linear-gradient(120deg,#918a82,#5f6268 36%,#74777b 61%,#35363a);
   box-shadow: inset 0 .35cqw .22cqw #ffffff61, inset 0 -.35cqw .3cqw #0009, 0 6cqw 5cqw #0008;
   font-size: 1.3cqw; font-weight: 800; line-height: 1;
@@ -88,7 +92,7 @@
 }
 .qme-mini { top: 45%; }
 .qme-mini i { width: 4cqw; height: 4cqw; }
-.qme-scene .qme-keys { left: 7%; width: 58%; top: 61%; display:flex; gap: 1.1cqw; }
+.qme-stage .qme-keys { left: 7%; width: 58%; top: 61%; display:flex; gap: 1.1cqw; }
 .qme-keys i { flex:1; border-top: 1.1cqw solid #1c1c1d; border-radius: .5cqw; padding-top: .6cqw; font: 600 .9cqw system-ui; }
 .qme-foot { top: 80%; }
 .qme-foot i { box-shadow: 0 0 0 .25cqw #242526,.6cqw 1.2cqw 1cqw #0008; background: conic-gradient(#222,#eee,#444,#aaa,#282828,#fff,#222); }
@@ -284,3 +288,70 @@
   .qme-global-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .qme-global-actions p:empty { display: none; }
 }
+
+/* Matribox II Pro · six switches and a touchscreen */
+.mb-pro { width: min(100%, 580px); margin: 0 auto; }
+.mb-pro .qme-body {
+  background: linear-gradient(115deg,#c3bdb1,#998f81 45%,#aea598 66%,#786f65);
+  color: #fff; text-shadow: 0 .16cqw .25cqw #433e38;
+}
+.mb-pro button:not(.qme-scene) {
+  position: absolute; pointer-events: auto; cursor: pointer; background: transparent; color: inherit;
+  border: 0; padding: 0; min-width: 0; min-height: 0; font: inherit; transform-style: preserve-3d;
+}
+.mb-pro button:focus-visible { outline: 2px solid var(--ws-amber); }
+.mb-pro .qme-brand { left: 8%; top: 3%; font: 900 1.75cqw system-ui; }
+.mb-pro .qme-brand b { font-size: 1.25cqw; border: .14cqw solid; padding: 0 .4cqw; border-radius: .4cqw; }
+.pro-lcd {
+  left: 4.5%; top: 11%; width: 28%; height: 31%; border-radius: .8cqw;
+  background: linear-gradient(130deg,#142028,#06090d 70%); box-shadow: 0 0 0 .4cqw #15171a,0 0 0 .7cqw #786f65;
+  text-align: center; font-family: monospace; text-shadow: none;
+}
+.pro-info { top: 6%; width: 100%; font-size: 1.04cqw; color: #ffce71; }
+.qme-stage .pro-chain,.qme-stage .pro-meters { display:flex; justify-content:center; left:4%; width:92%; top:22%; height:22%; gap:.18cqw; }
+.mb-pro .pro-chain button { position:relative; flex:1; background:#25282c; color:#bcbcbc; border-radius:.24cqw; font-size:.8cqw; overflow:hidden; }
+.mb-pro .pro-chain button[data-on="true"] { background:#093b40; color:#76ffea; box-shadow:inset 0 0 0 .1cqw; }
+.mb-pro .pro-chain button:nth-child(3n+1)[data-on="true"] { background:#4a2b13; color:#ffca69; }
+.pro-lcd b { position:absolute; top:53%; left:3%; width:94%; font-size:1.55cqw; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.qme-stage .pro-meters { top:84%; height:5%; gap:4%; }
+.pro-meters em { flex:1; background:#38393c; color:#50bdf4; }
+.pro-meters em:nth-child(2) { color:#ef7454; }
+.pro-meters em:last-child { color:#ffc65c; }
+.pro-meters i { height:100%; background:currentColor; display:block; }
+.mb-pro .qme-pot { top:20%; }
+.mb-pro .qme-pot b { position:absolute; width:100%; left:0; top:-1.9cqw; }
+.mb-pro .qme-pot i { margin-top:1.65cqw; width:4.5cqw; height:4.5cqw; }
+.mb-pro .qme-mini { top:52%; }
+.mb-pro .qme-mini i { margin-top:1cqw; }
+.mb-pro .qme-mini i { width:3.6cqw; height:3.6cqw; }
+.qme-stage .pro-buttons { display:flex; justify-content:space-between; font-size:1.02cqw; }
+.pro-upper { top:10%; left:57%; width:13%; }
+.pro-lower { top:36%; left:35%; width:36%; }
+.mb-pro .pro-buttons button { position:relative; font:inherit; text-shadow:inherit; }
+.pro-buttons button::after { content:''; display:block; width:2.6cqw; height:.8cqw; background:#bdd2d6; border-radius:.8cqw; box-shadow:0 0 0 .15cqw #555; margin:.45cqw auto; }
+.pro-buttons button:hover::after,.mb-pro[data-moving="true"] .pro-exp::after { background:#60fff3; box-shadow:0 0 1cqw cyan; }
+.pro-bank { top:45%; left:42%; width:22%; text-align:center; font-size:1.45cqw; }
+.mb-pro .qme-foot { top:73%; font-size:1.9cqw; text-shadow:inherit; }
+.mb-pro .pro-bank-fs { top:53%; }
+.mb-pro .pro-cap { margin:1.2cqw auto 0; width:5cqw; height:5cqw; box-shadow:0 0 0 .38cqw #d9d6c9,.4cqw 1cqw 1.2cqw #0009; }
+.mb-pro .pro-cap::after { display:none; }
+.mb-pro .pro-switch[aria-pressed="true"] .pro-cap,.mb-pro .qme-foot:hover .pro-cap { box-shadow:0 0 0 .4cqw #50ffdc,0 0 1.8cqw .6cqw #0bb89b,.4cqw 1cqw 1.2cqw #0009; }
+.mb-pro .qme-tread-pad { background:radial-gradient(#111 24%,transparent 26%) 0 0 / 3px 3px,linear-gradient(145deg,#343539,#232426); }
+.mb-pro .qme-tread i { top:52%; left:0; bottom:auto; width:100%; color:#f3f3f4; transform:skewY(15deg); padding:1.35cqw 0; font-size:2cqw; }
+@media (prefers-reduced-motion:no-preference) {
+  .mb-pro .qme-foot:active i::before,.mb-pro .pro-switch[aria-pressed="true"] i::before { animation:qme-press 320ms ease-out; }
+}
+
+#root:has(.ws-shell) { display: contents; }
+#root > .toolbar:has(.toolbar-slot:not(:empty)) { position: static; }
+#root > .toolbar:has(.toolbar-slot:not(:empty)) .actions { gap: 6px; }
+#root > .toolbar:has(.toolbar-slot:not(:empty)) .btn { font-size: .8rem; padding-inline: 8px; }
+@media (min-width: 1280px) and (min-height: 800px) {
+  .ws-shell .mb-pro { grid-column: 1; grid-row: 2 / 5; align-self: center; }
+  .ws-shell:has(.mb-pro) > .sidebar { grid-row: 5 / 8; }
+}
+
+.mb-pro button.pro-mode,.mb-pro button.pro-pair { font-size: 1cqw; text-shadow: inherit; height: 8%; border-radius: .5cqw; }
+.mb-pro button.pro-mode { left: 48%; top: 56%; width: 9%; }
+.mb-pro button.pro-pair { top: 81%; width: 6%; }
+.mb-pro button:is(.pro-mode,.pro-pair):hover { background: #25222080; }

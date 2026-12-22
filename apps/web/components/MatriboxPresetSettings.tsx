@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { MbAssignments, MbExpressionAssignment, MbResolvedBlock } from '@pocket-master/core';
 import type { MessageKey } from '@/lib/i18n';
 import { Dialog } from './Dialog';
@@ -22,6 +22,8 @@ export interface MbPresetSettingsActions {
 
 interface Props {
   open: boolean;
+  tab: number;
+  setTab: (index: number) => void;
   onClose: () => void;
   assignments: MbAssignments;
   chain: readonly MbResolvedBlock[];
@@ -45,10 +47,9 @@ const TABS: readonly { readonly id: string; readonly label: MessageKey }[] = [
  * knobs and the footswitches of the loaded preset, as tabs in one sheet. Every change is a live
  * write followed by a read-back; it is an unsaved edit until the preset is saved.
  */
-export function MatriboxPresetSettings({ open, onClose, assignments, chain, disabled, error, actions }: Props) {
+export function MatriboxPresetSettings({ open, tab, setTab, onClose, assignments, chain, disabled, error, actions }: Props) {
   const { t } = useI18n();
   const base = useId();
-  const [tab, setTab] = useState(0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const go = (i: number) => {
     const next = (i + TABS.length) % TABS.length;

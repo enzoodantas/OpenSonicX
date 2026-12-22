@@ -1,4 +1,4 @@
-# OpenSonicX · Matribox II (QME-100)
+# OpenSonicX · Matribox II (QME-100) + Matribox II Pro (QME-200)
 
 [English](README.md) · [Conexão no Linux e protocolo MIDI](qme100-linux/MATRIBOX-II.md)
 
@@ -16,6 +16,18 @@ npm run build:qme100 -w @pocket-master/web
 ```
 
 Abra **`dist/Matribox-II.html`** no Chrome e clique em **Conectar MIDI**. Para usar o aplicativo web completo, execute `npm run dev` e abra [localhost:3000](http://localhost:3000). O site e os botões de download abaixo pertencem ao projeto original.
+
+### Matribox II Pro · QME-200
+
+![Controles 3D da Matribox II Pro com preset simulado](docs/media/matribox-ii-pro-3d.png)
+
+Conecte uma Matribox por vez e permita o acesso MIDI com SysEx. A versão web e o HTML portátil escolhem o modelo 3D pela porta MIDI USB. A Pro abre seu próprio editor com 240 posições de preset, atribuições, EQ global, bateria, IRs e clones.
+
+Use BANK −/+ e A–D para selecionar presets. No modo Stomp, um clique executa a função de toque. Segure por 600 ms e solte para executar a função de pressão longa. Os botões entre os footswitches acionam as combinações atribuídas. Selecione um bloco no visor ou abra CTRL, EXP, SAVE, DRUM ou GLOBAL. Arraste o corpo da pedaleira para girar a vista, que volta ao ângulo inicial após 15 segundos.
+
+O indicador EXP acende durante o movimento. A Pro informa que o pedal se moveu, sem enviar o ângulo. O modelo estima a posição final a partir de um parâmetro atribuído quando o editor relê o timbre. O MASTER é ilustrativo. A integração da Pro foi testada com uma pedaleira simulada. Os serviços online e o primeiro download do áudio de referência para conversão de NAM exigem conexão à internet.
+
+### Matribox II · QME-100
 
 1. Conecte a pedaleira por USB. Em **GLOBAL → USB Audio**, escolha **6-in/4-out**. Em **MIDI In Source**, escolha **USB Only** ou **Mixed**. Permita o acesso MIDI com SysEx no navegador.
 2. O painel lê **01A a 66C** sem trocar o som. Pesquise pelo nome ou pela posição e selecione um bloco para consultar a cadeia salva. Para ver nomes de modelos e parâmetros, abra sua cópia do `algorithm.xml` da Matribox II. O arquivo fica no navegador.

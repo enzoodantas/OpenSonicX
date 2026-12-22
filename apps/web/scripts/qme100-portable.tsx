@@ -1,10 +1,13 @@
 import { createRoot } from 'react-dom/client';
 import { useState, useEffect } from 'react';
+import { KnobGradients } from '@/components/KnobGradients';
+import { MatriboxEditor } from '@/components/MatriboxEditor';
+import { TOOLBAR_ACTIONS_ID } from '@/components/Toolbar';
 import { QmeFirmware } from '@/components/QmeFirmware';
 import { Qme100Panel } from '@/components/Qme100Panel';
 import { LanguageSwitch, I18nProvider } from '@/components/I18n';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { isQme100Port, type MidiPort } from '@pocket-master/core';
+import { isQme100Port, pedalOfPort, type MidiPort } from '@pocket-master/core';
 import { findPedal, openMidi, webMidiPort } from '@/lib/midi';
 
 import { parseQmeCatalog } from '@/lib/qmeCatalog';
@@ -12,10 +15,12 @@ import { parseQmeCatalog } from '@/lib/qmeCatalog';
 declare const __QME_CATALOG__: string;
 const bundled = __QME_CATALOG__ ? parseQmeCatalog(__QME_CATALOG__) : null;
 
+const supported = (p: MIDIPort) => p.state === 'connected' && (isQme100Port(p.name) || pedalOfPort(p.name) === 'matribox');
+
 function App() {
   const [access, setAccess] = useState<MIDIAccess | null>(null);
-  const [port, setPort] = useState<MidiPort | null>(null);
-  const [status, setStatus] = useState('Conecte sua Matribox II por USB e permita o acesso MIDI no Chrome.');
+  const [port, setPort] = useState<{ pro: boolean; midi: MidiPort } | null>(null);
+  const [status, setStatus] = useState('Conecte sua Matribox II ou II Pro por USB e permita o acesso MIDI no Chrome.');
   async function connect() {
     try {
       setAccess(await openMidi());
@@ -27,13 +32,13 @@ function App() {
     if (!access) return;
     let current: { input: MIDIInput; output: MIDIOutput } | null = null;
     const sync = () => {
-      const inputs = [...access.inputs.values()].filter((p) => isQme100Port(p.name) && p.state === 'connected');
-      const outputs = [...access.outputs.values()].filter((p) => isQme100Port(p.name) && p.state === 'connected');
-      const found = findPedal(inputs, outputs);
+      const inputs = [...access.inputs.values()].filter(supported);
+      const outputs = [...access.outputs.values()].filter(supported);
+      const found = inputs.length === 1 && outputs.length === 1 ? findPedal(inputs, outputs) : null;
       if (!found) {
         current = null;
         setPort(null);
-        setStatus(inputs.length > 1 || outputs.length > 1 ? 'Conecte apenas uma Matribox II.' : 'Procurando a Matribox II. Confira o cabo e o modo USB 6-in/4-out.');
+        setStatus(inputs.length > 1 || outputs.length > 1 ? 'Conecte apenas uma Matribox II.' : 'Procurando a Matribox II ou II Pro. Confira o cabo e o modo USB.');
         return;
       }
       const { input, output } = found;
@@ -46,10 +51,13 @@ function App() {
           if (current !== found) return;
           const raw = webMidiPort(input, output);
           setPort({
-            listen: raw.listen,
-            send(bytes) {
-              if (current !== found || input.state !== 'connected' || output.state !== 'connected') throw Error();
-              raw.send(bytes);
+            pro: found.kind === 'matribox',
+            midi: {
+              listen: raw.listen,
+              send(bytes) {
+                if (current !== found || input.state !== 'connected' || output.state !== 'connected') throw Error();
+                raw.send(bytes);
+              },
             },
           });
         })
@@ -68,20 +76,24 @@ function App() {
   }, [access]);
   return (
     <>
+      <KnobGradients />
       <header className="toolbar">
         <div className="brand">OpenSonicX</div>
         <div className="actions">
           <ThemeToggle />
           <LanguageSwitch />
-          {port && <span>Matribox II · USB</span>}
+          <div className="toolbar-slot" id={TOOLBAR_ACTIONS_ID} />
+          {port && <span>{port.pro ? 'Matribox II Pro' : 'Matribox II'} · USB</span>}
         </div>
       </header>
-      {port ? (
-        <Qme100Panel port={port} catalog={bundled} />
+      {port?.pro ? (
+        <MatriboxEditor port={port.midi} />
+      ) : port ? (
+        <Qme100Panel port={port.midi} catalog={bundled} />
       ) : (
         <main className="qme qme-offline">
           <div>
-            <h1>Matribox II</h1>
+            <h1>Matribox II / II Pro</h1>
             <p role="status">{status}</p>
             {!access && (
               <button type="button" onClick={connect}>

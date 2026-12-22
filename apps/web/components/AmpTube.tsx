@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
  * brighter with more gain, and breathes gently.
  */
 export function AmpTube({ on, drive }: { on: boolean; drive: number }) {
-  const src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/amp-tube.png`;
+  const src = process.env.NEXT_PUBLIC_AMP_TUBE_SRC ?? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/amp-tube.png`;
   const heat = on ? 0.45 + 0.55 * Math.min(1, Math.max(0, drive)) : 0;
   return (
     <span className={`amp-tube${on ? ' is-on' : ''}`} style={{ '--tube-heat': heat } as CSSProperties} aria-hidden="true">

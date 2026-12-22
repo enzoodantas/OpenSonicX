@@ -8,6 +8,10 @@ const fromUnit = (page: Page, frame: Uint8Array) => page.evaluate((bytes) => win
 
 test('the editor follows what is done on the unit: a block toggled, another preset loaded', async ({ page, unit }) => {
   await connectMatribox(page);
+  const model = page.locator('.mb-pro');
+  await expect(model.locator('.pro-lcd')).toContainText('17C');
+  await expect(model.locator('.qme-foot')).toHaveCount(6);
+  await expect(model.locator('.pro-chain button').nth(1)).toHaveAttribute('data-on', 'false');
   const drive = await blockPanel(page, 2, 'DRV');
   await expect(drive.getByRole('switch', { name: '2. DRV off' })).toBeVisible();
 
@@ -17,6 +21,7 @@ test('the editor follows what is done on the unit: a block toggled, another pres
   const reads = unit.received.length;
   await fromUnit(page, unit.onUnit([0x02, 0x00, 0x05, 0x01, slot, 0, 0, 0, 1, 0, 0, 0]));
   await expect(drive.getByRole('switch', { name: '2. DRV on' })).toBeVisible();
+  await expect(model.locator('.pro-chain button').nth(1)).toHaveAttribute('data-on', 'true');
   expect(unit.received.length).toBe(reads);
 
   // The unit loads 17D by itself, and says so twice: the editor reads the new preset once.
@@ -24,6 +29,7 @@ test('the editor follows what is done on the unit: a block toggled, another pres
   await fromUnit(page, notice);
   await fromUnit(page, notice);
   await expect(page.getByRole('heading', { name: /^17D/ })).toBeVisible();
+  await expect(model.locator('.pro-lcd')).toContainText('17D');
   expect(unit.received.length).toBe(reads + 2); // current-preset number, then the preset
 });
 
@@ -176,4 +182,24 @@ test('a model chosen from a menu opened before a reload began is changed once th
   await expect(model).toContainText(MODELS.od.name);
   expect(parseMbPreset(unit.editBuffer).chain[1]!.fxid).toBe(MODELS.od.fxid);
   await expect(model).toBeEnabled();
+});
+
+test('the Pro model switches presets and banks, then runs the mapped stomp switch', async ({ page }) => {
+  await connectMatribox(page);
+  const model = page.locator('.mb-pro');
+  await model.locator('.pro-switch').nth(3).click();
+  await expect(model.locator('.pro-lcd')).toContainText('17D');
+  await model.locator('.pro-bank-fs').last().click();
+  await expect(model.locator('.pro-lcd')).toContainText('18D');
+  await model.locator('.pro-mode').click();
+  await expect(model.locator('.pro-info')).toContainText('STOMP');
+  const dyn = model.locator('.pro-chain button').first();
+  const before = await dyn.getAttribute('data-on');
+  await model.locator('.pro-switch').first().click();
+  await expect(dyn).toHaveAttribute('data-on', String(before !== 'true'));
+  await model.locator('.pro-exp').click();
+  await expect(page.locator('dialog[open] [aria-selected=true]')).toContainText(/EXP/i);
+  await page.keyboard.press('Escape');
+  await model.locator('.pro-lower button').last().click();
+  await expect(page.locator('#ws-global')).toBeVisible();
 });

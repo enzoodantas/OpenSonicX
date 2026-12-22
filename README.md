@@ -1,4 +1,4 @@
-# OpenSonicX · Matribox II (QME-100)
+# OpenSonicX · Matribox II (QME-100) + Matribox II Pro (QME-200)
 
 [Português](README.pt-BR.md) · [Linux and protocol notes in Portuguese](qme100-linux/MATRIBOX-II.md)
 
@@ -16,6 +16,18 @@ npm run build:qme100 -w @pocket-master/web
 ```
 
 Open **`dist/Matribox-II.html`** in Chrome and click **Conectar MIDI**. For the full web app, run `npm run dev` and visit [localhost:3000](http://localhost:3000). The hosted site and release buttons below belong to the upstream project.
+
+### Matribox II Pro · QME-200
+
+![Matribox II Pro 3D controls with a simulated preset](docs/media/matribox-ii-pro-3d.png)
+
+Connect one Matribox at a time and grant MIDI access with SysEx. The web and portable editors select the 3D model from the USB MIDI port. The Pro opens its own editor with 240 preset slots, assignments, global EQ, drum controls, IRs and clones.
+
+Use BANK −/+ and A–D to select presets. In Stomp mode, a short click runs the assigned tap function. Hold for 600 ms and release for the hold function. The buttons between footswitches run their assigned pairs. Select a block on the screen, or open CTRL, EXP, SAVE, DRUM or GLOBAL. Drag the chassis to rotate it. The view returns after 15 seconds.
+
+The EXP indicator lights during movement. The Pro sends a motion notice without an angle, so the model estimates the resting angle from an assigned parameter after the buffer refreshes. MASTER is illustrative. Pro integration was tested with a simulated pedal. Online services and the first reference audio download for NAM conversion require a network connection.
+
+### Matribox II · QME-100
 
 1. Connect by USB. Set **GLOBAL → USB Audio → 6-in/4-out** and **MIDI In Source → USB Only** or **Mixed**. Allow MIDI with SysEx in the browser.
 2. The panel reads **01A–66C** without switching sounds. Filter by name or slot and inspect a block in the stored chain. Optionally open your own Matribox II `algorithm.xml` for model and parameter names. The file stays local.

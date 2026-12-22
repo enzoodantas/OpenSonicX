@@ -36,7 +36,7 @@ A QME-100 retornou 12 registros de 72 bytes a partir do deslocamento 120 em cada
 
 ## Painel MIDI no OpenSonicX
 
-Siga as [instruções de instalação](../README.pt-BR.md#como-usar-este-fork-no-linux). O editor completo prioriza os outros modelos já suportados quando estão conectados juntos. A edição portátil procura só a QME-100. Use um único par de portas da Matribox II e permita acesso MIDI com SysEx.
+Siga as [instruções de instalação](../README.pt-BR.md#como-usar-este-fork-no-linux). O editor completo prioriza os outros modelos já suportados quando estão conectados juntos. No HTML portátil, conecte uma Matribox por vez. O nome da porta seleciona o editor da QME-100 ou da Pro.
 
 1. A leitura automática consulta uma posição por vez e pode ser cancelada e retomada. A prévia e o visor 3D mostram a posição salva. Arraste o modelo ou use as setas para girá-lo. A vista inicial volta após 15 segundos de inatividade ou ao pressionar Enter.
 2. Selecione um bloco na cadeia para consultar seu estado e código. **Abrir algorithm.xml** usa o catálogo opcional do editor oficial para exibir nomes e valores. No Windows, procure em `Sonicake/Matribox II/Resource/Matribox II/File/algorithm.xml` na pasta de instalação. O painel usa o campo `ID` do controle como índice de armazenamento. Sem correspondência, mantém o código hexadecimal.

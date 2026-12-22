@@ -34,6 +34,7 @@ import { MatriboxGlobals } from './MatriboxGlobals';
 import { MatriboxHeader } from './MatriboxHeader';
 import { MatriboxIrs } from './MatriboxIrs';
 import { useMatriboxPresetFile } from './MatriboxPresetFile';
+import { MatriboxProPedal } from './MatriboxProPedal';
 import { MatriboxPresets } from './MatriboxPresets';
 import { MatriboxPresetSettings } from './MatriboxPresetSettings';
 import { MatriboxSaveDialog } from './MatriboxSaveDialog';
@@ -51,6 +52,7 @@ export function MatriboxEditor({ port, footer }: { port: MidiPort; footer?: Reac
   const [saveOpen, setSaveOpen] = useState(false);
   const [organizeOpen, setOrganizeOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => {
     mb.clearError();
@@ -195,7 +197,30 @@ export function MatriboxEditor({ port, footer }: { port: MidiPort; footer?: Reac
                 bank={t('ws.bank', { n: Math.floor(unit.current / 4) + 1 })}
                 onSettings={openSettings}
               />
+              <MatriboxProPedal
+                mb={mb}
+                current={unit.current}
+                assignments={assignments}
+                chain={chain}
+                onToggle={(slot, on) => void history.setOn(slot, on)}
+                onSelect={setSelected}
+                onSettings={(tab) => {
+                  setSettingsTab(tab);
+                  openSettings();
+                }}
+                onSave={() => {
+                  mb.clearError();
+                  setSaveOpen(true);
+                }}
+                onGlobals={openGlobals}
+                onControls={() => {
+                  setDock('ws-controls');
+                  requestAnimationFrame(() => document.getElementById('ws-controls')?.scrollIntoView({ block: 'center' }));
+                }}
+              />
               <MatriboxPresetSettings
+                tab={settingsTab}
+                setTab={setSettingsTab}
                 open={settingsOpen}
                 onClose={() => setSettingsOpen(false)}
                 assignments={assignments}
