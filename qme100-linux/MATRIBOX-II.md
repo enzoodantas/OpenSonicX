@@ -128,15 +128,21 @@ node qme100-linux/firmware.mts "$FW" conversa.syx
 
 O formato esperado é uma sequência binária contínua de mensagens SysEx completas, em ambas as direções, alternando envio e resposta. Começa na consulta de identificação do carregador e termina no pedido de reinício, sem cabeçalhos USB ou marcas de tempo. O comparador para na primeira divergência e indica o número da mensagem. Uma captura pode conter firmware e identificadores privados. Mantenha-a fora do repositório.
 
+### Editor oficial conectado a uma QME-100 virtual
+
+O [laboratório Linux](virtual/README.md) executou o editor de Windows 1.3.1 sem modificações em uma máquina virtual sem acesso ao USB da pedaleira. Na execução completa sem recusas, as 30.279 mensagens do editor coincidiram byte a byte com o modelo, da consulta de identidade ao pedido de reinício. Foram 30.264 pacotes de dados e 15 comandos de controle. As 30.278 respostas vieram do receptor virtual.
+
+Ao recusar o pacote 129 uma vez, observamos o reenvio do mesmo conteúdo. Ao omitir a resposta, a transmissão parou. A recusa contínua provocou mais de mil tentativas até interrompermos o ensaio. O teste opcional com `QME_FIRMWARE` compara o SHA-256 da sequência sem recusas com o valor observado no editor. O arquivo da captura permanece privado.
+
 ### O que falta validar no hardware
 
-Falta confirmar a seleção de seção, os cabeçalhos, as respostas de aceitação ou recusa de cada pacote e a conclusão de uma transferência oficial na QME-100. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
+Ainda precisamos conferir como a QME-100 física responde à seleção de seção, aos cabeçalhos, a cada pacote e aos comandos finais de uma transferência oficial. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
 
 ## Atualização da pedaleira
 
 A [página oficial da QME-100](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) lista o firmware 1.3.0 de 03/06/2026. A página identifica o editor como 1.3.0, mas o arquivo de Windows disponível pelo link contém o editor 1.3.1 e as notas de 25/07/2026. A Sonicake disponibiliza o editor para Windows e macOS.
 
-No Linux, o editor oficial 1.3.1 detectou a unidade nos testes com Wine 9.21 e 10.0, mas a conexão expirou durante a inicialização. Nenhuma transferência de firmware foi iniciada. Para atualizar, use o editor oficial em um sistema compatível e o arquivo da QME-100. A atualização pode alterar ou apagar presets. Preserve também os arquivos originais de IR e NAM.
+Nos testes com a pedaleira física no Linux, o editor oficial 1.3.1 detectou a unidade com Wine 9.21 e 10.0. A conexão expirou durante a inicialização. Nenhuma transferência de firmware foi iniciada na pedaleira. Para atualizar, use o editor oficial em um sistema compatível e o arquivo da QME-100. A atualização pode alterar ou apagar presets. Preserve também os arquivos originais de IR e NAM.
 
 - Para conferir a versão, abra **GLOBAL → About**. Se já aparecer 1.3.0, a unidade está na versão mais recente publicada na data da consulta.
 - Se for anterior, faça backup dos presets e use o editor e o firmware oficiais da QME-100. No Windows 11, consulte primeiro o aviso na página de downloads. Após atualizar, a Sonicake orienta recalibrar o pedal de expressão integrado em **GLOBAL → EXP Calibrate**.

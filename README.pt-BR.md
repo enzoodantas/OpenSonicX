@@ -32,6 +32,8 @@ Depois de ler as 198 posições, abra `Matribox-II-198.json` no mesmo painel par
 
 **A simulação não instala o firmware.** Em uma QME-100 física, confirmamos a entrada no bootloader V1.0.0 e a volta ao firmware 1.2.1 sem gravar dados. O bootloader informou 180 bytes por pacote. A simulação usa esse valor e prepara 30.264 pacotes para a versão 1.3.0. A gravação e a recuperação após falha continuam sem validação. Veja os [testes, limites e comandos para o terminal](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
 
+Em uma máquina virtual Linux isolada, o editor oficial 1.3.1 rodou pelo Wine e enviou 30.279 comandos à [Matribox II virtual](qme100-linux/virtual/README.md). Todos coincidiram com o nosso modelo, inclusive as quatro seções e o pedido de reinício. As respostas foram simuladas. Algumas tentativas pararam no meio da transmissão. O teste não comprova que seja seguro atualizar a pedaleira pelo Wine.
+
 ### Efeitos do firmware 1.3.0
 
 O painel reconhece **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze**. Selecione um preset e um efeito e abra a lista de parâmetros para ver os valores iniciais. **Exportar cópia** cria um `.prst` com o bloco habilitado e mantém o original. Em firmware anterior, use apenas a exportação local. A cópia requer a versão 1.3.0 para tocar.

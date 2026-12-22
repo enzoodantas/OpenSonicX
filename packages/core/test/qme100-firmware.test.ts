@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { crc16Modbus } from '../src/clo/codec.ts';
 import { QME130_SIZE, verifyQmeBackup, verifyQmeFirmware } from '../src/qme100-firmware.ts';
-import { compareQmeTrace, QME100_BOOT_PROFILE, qmeBootIdentity, qmeUpdateSequence, simulateQmeUpdate } from '../src/qme100-bootloader.ts';
+import { compareQmeTrace, QME100_BOOT_PROFILE, qmeBootIdentity, qmeUpdateSequence, qmeVirtualBootloader, simulateQmeUpdate } from '../src/qme100-bootloader.ts';
 import { QME100_COUNT, parseQmePreset, qmeLabel, qmePrst } from '../src/qme100-preset.ts';
 
 const frame = (...body: number[]) => Uint8Array.of(240, 126, 72, ...body, 247);
@@ -193,4 +194,112 @@ test('replay compares both directions and fails on missing, mismatched and extra
   assert.throws(() => replay(Buffer.concat([capture, ack])), /#16/);
   data[0] = 0;
   assert.throws(() => replay(capture), /#7/);
+});
+
+function virtualTransfer(action?: 'nak' | 'refuse' | 'silence') {
+  const bytes = Uint8Array.of(0xab, 0x12, 0xfe);
+  const part = { id: 0, label: 'MCU', size: bytes.length, address: 0, crc: 0, offset: 0 };
+  const device = qmeVirtualBootloader(bytes, [part], 2, action && { packet: 1, action });
+  assert.deepEqual(qmeBootIdentity(device.receive(frame(1))!), { ...QME100_BOOT_PROFILE, packetSize: 2 });
+  assert.deepEqual(device.receive(frame(127, 0)), ack);
+  return device;
+}
+
+const header = frame(2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 2);
+const first = frame(4, 0, 10, 11, 1, 2, 1, 8);
+const last = frame(4, 1, 15, 14, 15, 15, 3, 11);
+
+test('the virtual receiver never advances on a refusal or a lost reply', () => {
+  for (const action of ['nak', 'refuse', 'silence'] as const) {
+    const { receive, status } = virtualTransfer(action);
+    assert.deepEqual(receive(header), ack);
+    assert.deepEqual(receive(first), action === 'silence' ? null : nak);
+    assert.equal(status().done, 0);
+    assert.equal(status().injected, true);
+    if (action === 'refuse') {
+      assert.deepEqual(receive(first), nak);
+      assert.equal(status().refusals, 2);
+      assert.equal(status().done, 0);
+      continue;
+    }
+    assert.deepEqual(receive(first), ack);
+    assert.deepEqual(receive(last), ack);
+    assert.equal(status().done, 2);
+    assert.deepEqual(receive(frame(5, 123)), ack);
+    assert.deepEqual(receive(frame(7)), frame(7, ...Array.from({ length: 12 }, () => [0, 1]).flat()));
+    assert.equal(receive(frame(9)), null);
+    assert.equal(status().phase, 'complete');
+    assert.throws(() => receive(frame(1)), /closed/);
+  }
+});
+
+test('the virtual receiver rejects altered data, padding or order even with a matching checksum', () => {
+  const wrongCount = header.slice();
+  wrongCount[19] = 1;
+  assert.throws(() => virtualTransfer().receive(wrongCount), /header/);
+  for (const [prefix, bad, reason] of [
+    [[], last, /sequence/],
+    [[], frame(4, 0, 10, 11, 1, 2, 1, 9), /checksum/],
+    [[], frame(4, 0, 10, 11, 2, 1, 1, 8), /data/],
+    [[first], first, /sequence/],
+    [[first], frame(4, 1, 15, 14, 15, 14, 3, 10), /padding/],
+    [[first], frame(5, 123), /Unexpected/],
+    [[first, last], frame(5, 0), /payload/],
+    [[first, last, frame(5, 123)], frame(9), /Unexpected/],
+  ] as const) {
+    const { receive, status } = virtualTransfer();
+    receive(header);
+    for (const prior of prefix) receive(prior);
+    assert.throws(() => receive(bad), reason);
+    assert.equal(status().phase, 'failed');
+    assert.throws(() => receive(first), /closed/);
+  }
+});
+
+test('one refusal where the counter wraps repeats the same packet and resets at the next section', () => {
+  const bytes = Uint8Array.from({ length: 130 }, (_, i) => i);
+  const sections = [
+    { id: 0, label: 'MCU', size: 129, address: 0, crc: 0, offset: 0 },
+    { id: 16, label: 'DSP', size: 1, address: 0, crc: 0, offset: 129 },
+  ];
+  const device = qmeVirtualBootloader(bytes, sections, 1, { packet: 129, action: 'nak' });
+  const sender = qmeUpdateSequence(bytes, sections);
+  const packets: Uint8Array[] = [];
+  const trace: Uint8Array[] = [];
+  let next = sender.next();
+  while (!next.done) {
+    trace.push(next.value);
+    if (next.value[3] === 4) packets.push(next.value);
+    const reply = device.receive(next.value);
+    if (reply) trace.push(reply);
+    next = reply ? sender.next(reply) : sender.next();
+  }
+  assert.deepEqual(
+    packets.slice(-4).map((p) => p[4]),
+    [127, 0, 0, 0],
+  );
+  assert.deepEqual(packets[128], packets[129]);
+  assert.notDeepEqual(packets[129], packets[130]);
+  assert.deepEqual(device.status(), { phase: 'complete', done: 130, total: 130, refusals: 1, injected: true });
+  assert.deepEqual(compareQmeTrace(bytes, sections, Buffer.concat(trace)), { packetSize: 1, packets: 130, retries: 1, frames: 279 });
+});
+
+// Digest of the Windows editor's unmodified SysEx output to an isolated
+// virtual device. No timing, startup probes, firmware or IDs are committed.
+test('QME-100 1.3.0 host bytes match the Matribox II 1.3.1 editor capture', { skip: !process.env.QME_FIRMWARE }, async () => {
+  const { bytes, sections } = await verifyQmeFirmware(readFileSync(process.env.QME_FIRMWARE!));
+  const receiver = qmeVirtualBootloader(bytes, sections);
+  const sender = qmeUpdateSequence(bytes, sections);
+  const hash = createHash('sha256');
+  let count = 0;
+  let step = sender.next();
+  while (!step.done) {
+    hash.update(step.value);
+    count++;
+    const reply = receiver.receive(step.value);
+    step = reply ? sender.next(reply) : sender.next();
+  }
+  assert.equal(receiver.status().phase, 'complete');
+  assert.equal(count, 30279);
+  assert.equal(hash.digest('hex'), 'a4f011899d49af637f6db8e37e9b1c0a309137d1f1f52f4425cf99f78c01a4bb');
 });

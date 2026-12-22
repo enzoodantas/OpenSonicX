@@ -2,7 +2,8 @@
  * Experimental QME-100 transfer model. No port access. Only the loopback
  * simulator and read-only identity parser are exposed by the editor.
  * Identity and return without a transfer were verified on a real QME-100.
- * Flash commands, ACKs and recovery after interruption remain unverified.
+ * The Windows editor's transmitted bytes were checked against a simulated
+ * device. Physical flash responses and recovery remain unverified.
  * See THIRD_PARTY_NOTICES.md for the related Matribox Studio Pro protocol.
  */
 import { collapse, expand } from './frame.ts';
@@ -68,6 +69,7 @@ export function* qmeUpdateSequence(bytes: Uint8Array, sections: readonly QmeSect
     const count = Math.ceil(size / packetSize);
     yield* acknowledged(message(127, id));
     yield* acknowledged(message(2, ...nibbles(size), ...nibbles(count)));
+    // Local safety limit. The Windows editor kept retrying a persistent NAK.
     for (let i = 0; i < count; i++) yield* acknowledged(packet(data, packetSize, i), 3);
     yield* acknowledged(message(5, 123));
   }
@@ -83,61 +85,126 @@ export type QmeSimulation = {
   sha256: string;
 };
 
-/** Independent receiver. Decode each frame, compare it against the input,
- * including the final short packet, then acknowledge it entirely in memory. */
-export async function simulateQmeUpdate(input: Uint8Array, progress?: (done: number, total: number) => void, packetSize: number = QME100_BOOT_PROFILE.packetSize): Promise<QmeSimulation> {
+export type QmeFault = { packet: number; action: 'nak' | 'silence' | 'refuse' };
+type Phase = 'identity' | 'location' | 'header' | 'data' | 'end' | 'mcu' | 'return' | 'complete' | 'failed';
+
+/** Emulate the device side without a MIDI output. The sender can be the
+ * generator above, a trace, or a desktop editor in an isolated guest.
+ * Only acknowledge data that exactly reconstructs the expected section. */
+export function qmeVirtualBootloader(bytes: Uint8Array, sections: readonly QmeSection[], packetSize: number = QME100_BOOT_PROFILE.packetSize, fault?: QmeFault) {
   if (!Number.isInteger(packetSize) || packetSize < 1 || packetSize > 255) throw new RangeError('Invalid mock packet size');
-  const { bytes, sections, sha256 } = await verifyQmeFirmware(input);
-  const sequence = qmeUpdateSequence(bytes, sections);
-  let step = sequence.next();
-  function receive(command: number) {
-    if (step.done) throw new Error('Transfer ended early');
-    return body(step.value, command);
-  }
-  function expect(command: number, data: number[] = []) {
-    if (!equal(receive(command), Uint8Array.from(data))) throw new Error('Invalid simulated command');
-  }
-  expect(1);
-  const { model, version } = QME100_BOOT_PROFILE;
-  const identity = new TextEncoder().encode(model.padEnd(16, '\0') + version.padEnd(16, '\0'));
-  step = sequence.next(message(1, ...identity, packetSize >> 4, packetSize & 15));
   const plan = sections.map((section) => ({ ...section, packets: Math.ceil(section.size / packetSize) }));
   const total = plan.reduce((n, s) => n + s.packets, 0);
-  let done = 0;
-  progress?.(0, total);
-  for (const { id, size, offset, packets } of plan) {
-    expect(127, [id]);
-    step = sequence.next(ack);
-    const header = collapse(receive(2));
-    const view = new DataView(header.buffer, header.byteOffset, header.length);
-    if (header.length !== 8 || view.getUint32(0) !== size || view.getUint32(4) !== packets) throw new Error('Invalid simulated header');
-    for (let i = 0; i < packets; i++) {
-      step = sequence.next(ack);
-      const frame = receive(4);
-      const payload = frame.subarray(1, -2);
-      const decoded = collapse(payload);
-      const checksum = payload.reduce((n, b) => n + b, 0) % 256;
-      if (frame[0] !== i % 128 || decoded.length !== packetSize || collapse(frame.subarray(-2))[0] !== checksum) throw new Error('Invalid simulated packet');
-      for (let j = 0; j < decoded.length; j++) {
-        const pos = i * packetSize + j;
-        if (decoded[j] !== (pos < size ? bytes[offset + pos] : 255)) throw new Error('Simulated byte mismatch');
-      }
-      done++;
-      if (progress && done % 2048 === 0) {
-        progress(done, total);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-    }
-    step = sequence.next(ack);
-    expect(5, [123]);
-    step = sequence.next(ack);
+  if (!plan.length || plan.some((s) => !Number.isSafeInteger(s.offset) || !Number.isSafeInteger(s.size) || s.offset < 0 || s.size < 1 || s.offset + s.size > bytes.length))
+    throw new Error('Incomplete virtual image');
+  if (fault && (!Number.isInteger(fault.packet) || fault.packet < 1 || fault.packet > total)) throw new RangeError('Invalid fault position');
+  let phase: Phase = 'identity';
+  let section = 0,
+    index = 0,
+    done = 0,
+    refusals = 0;
+  let injected = false;
+
+  function expect(frame: Uint8Array, command: number, ...data: number[]) {
+    if (!equal(body(frame, command), Uint8Array.from(data))) throw new Error('Unexpected command payload');
   }
-  expect(7);
-  step = sequence.next(message(7, 0, 1));
-  expect(9);
-  if (!sequence.next().done || done !== total) throw new Error('Incomplete simulation');
+
+  function respond(frame: Uint8Array): Uint8Array | null {
+    const part = plan[section]!;
+    switch (phase) {
+      case 'identity': {
+        expect(frame, 1);
+        const { model, version } = QME100_BOOT_PROFILE;
+        const fields = new TextEncoder().encode(model.padEnd(16, '\0') + version.padEnd(16, '\0'));
+        phase = 'location';
+        return message(1, ...fields, packetSize >> 4, packetSize & 15);
+      }
+      case 'location':
+        expect(frame, 127, part.id);
+        phase = 'header';
+        break;
+      case 'header': {
+        const header = collapse(body(frame, 2));
+        const view = new DataView(header.buffer, header.byteOffset, header.length);
+        if (header.length !== 8 || view.getUint32(0) !== part.size || view.getUint32(4) !== part.packets) throw new Error('Incorrect section header');
+        index = 0;
+        phase = 'data';
+        break;
+      }
+      case 'data': {
+        const data = body(frame, 4);
+        if (data.length !== packetSize * 2 + 3 || data[0] !== index % 128) throw new Error('Unexpected data length or sequence');
+        const payload = data.subarray(1, -2);
+        const decoded = collapse(payload);
+        const checksum = payload.reduce((n, b) => n + b, 0) % 256;
+        if (collapse(data.subarray(-2))[0] !== checksum) throw new Error('Packet checksum mismatch');
+        for (let j = 0; j < decoded.length; j++) {
+          const pos = index * packetSize + j;
+          if (decoded[j] !== (pos < part.size ? bytes[part.offset + pos] : 255)) throw new Error('Packet data or padding mismatch');
+        }
+        if (fault?.packet === done + 1 && (!injected || fault.action === 'refuse')) {
+          injected = true;
+          if (fault.action === 'silence') return null;
+          refusals++;
+          return nak.slice();
+        }
+        done++;
+        if (++index === part.packets) phase = 'end';
+        break;
+      }
+      case 'end':
+        expect(frame, 5, 123);
+        phase = ++section === plan.length ? 'mcu' : 'location';
+        break;
+      case 'mcu':
+        expect(frame, 7);
+        phase = 'return';
+        // Synthetic bytes only. No serial number from a real pedal.
+        return message(7, ...expand(new Uint8Array(12).fill(1)));
+      case 'return':
+        expect(frame, 9);
+        phase = 'complete';
+        return null;
+      default:
+        throw new Error('Virtual transfer is closed');
+    }
+    return ack.slice();
+  }
+  return {
+    receive(frame: Uint8Array) {
+      try {
+        return respond(frame);
+      } catch (error) {
+        phase = 'failed';
+        throw error;
+      }
+    },
+    status: () => ({ phase, done, total, refusals, injected }),
+    sections: plan,
+  };
+}
+
+export async function simulateQmeUpdate(input: Uint8Array, progress?: (done: number, total: number) => void, packetSize: number = QME100_BOOT_PROFILE.packetSize): Promise<QmeSimulation> {
+  const { bytes, sections, sha256 } = await verifyQmeFirmware(input);
+  const device = qmeVirtualBootloader(bytes, sections, packetSize);
+  const sequence = qmeUpdateSequence(bytes, sections);
+  const { total } = device.status();
+  progress?.(0, total);
+  let step = sequence.next();
+  while (!step.done) {
+    const reply = device.receive(step.value);
+    const { done, phase } = device.status();
+    if (progress && step.value[3] === 4 && done % 2048 === 0) {
+      progress(done, total);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    if (!reply && phase !== 'complete') throw new Error('Missing simulated reply');
+    step = reply ? sequence.next(reply) : sequence.next();
+  }
+  const { done, phase } = device.status();
+  if (phase !== 'complete' || done !== total) throw new Error('Incomplete simulation');
   progress?.(done, total);
-  return { sections: plan, packetSize, packets: done, sha256 };
+  return { sections: device.sections, packetSize, packets: done, sha256 };
 }
 
 /** Replay a chronological bidirectional .syx trace without opening any MIDI port.

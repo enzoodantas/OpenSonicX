@@ -30,6 +30,8 @@ Once all 198 slots are loaded, select your `Matribox-II-198.json` backup to chec
 
 **The simulation does not install firmware.** On a physical QME-100 we verified entry into bootloader V1.0.0 and return to firmware 1.2.1 without writing any firmware. The simulator now uses the reported 180-byte payload size, giving 30,264 data packets for 1.3.0. Writing and recovery after an interrupted transfer remain unverified. See the [Linux checks and replay notes](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação). To simulate on the command line, run `node qme100-linux/firmware.mts /path/to/QME-100_FW_USB_V1.3.0.bin`.
 
+We ran Sonicake’s Windows editor 1.3.1 under Wine in an isolated Linux VM. All 30,279 commands it sent to a [virtual Matribox II](qme100-linux/virtual/README.md) matched our transfer model, including all four firmware sections and the restart request. The replies were simulated. Some runs stalled. This test does not establish that updating a physical pedal through Wine is safe.
+
 ### Firmware 1.3.0 effects
 
 The panel recognizes **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.
