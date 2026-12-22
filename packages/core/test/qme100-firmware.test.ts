@@ -1,0 +1,186 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { crc16Modbus } from '../src/clo/codec.ts';
+import { QME130_SIZE, verifyQmeBackup, verifyQmeFirmware } from '../src/qme100-firmware.ts';
+import { compareQmeTrace, qmeBootIdentity, qmeUpdateSequence, simulateQmeUpdate } from '../src/qme100-bootloader.ts';
+import { QME100_COUNT, parseQmePreset, qmeLabel, qmePrst } from '../src/qme100-preset.ts';
+
+const frame = (...body: number[]) => Uint8Array.of(240, 126, 72, ...body, 247);
+const ack = frame(3, 127);
+const nak = frame(3, 126);
+function hello(size = 2, model = 'QME-100') {
+  return frame(1, ...new TextEncoder().encode(model.padEnd(16, '\0') + 'V1.0'.padEnd(16, '\0')), size >> 4, size & 15);
+}
+
+function transfer(length = 3) {
+  const bytes = Uint8Array.of(0xab, 0x12, 0xfe, ...Array(Math.max(0, length - 3)).fill(0));
+  return qmeUpdateSequence(bytes, [{ id: 0, label: 'MCU', size: length, address: 0, crc: 0, offset: 0 }]);
+}
+
+test('QME-100 simulation checks identity, packet numbers, final padding, checksum and section boundaries', () => {
+  assert.throws(() => qmeBootIdentity(hello(2, 'QME-200')));
+  assert.throws(() => qmeBootIdentity(hello(0)));
+  assert.throws(() => qmeBootIdentity(hello().slice(1)));
+  const seq = transfer();
+  assert.deepEqual(seq.next().value, frame(1));
+  assert.deepEqual(seq.next(hello()).value, frame(127, 0));
+  assert.deepEqual(seq.next(ack).value, frame(2, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 2));
+  const first = frame(4, 0, 10, 11, 1, 2, 1, 8);
+  assert.deepEqual(seq.next(ack).value, first);
+  assert.deepEqual(seq.next(nak).value, first);
+  assert.deepEqual(seq.next(ack).value, frame(4, 1, 15, 14, 15, 15, 3, 11));
+  assert.deepEqual(seq.next(ack).value, frame(5, 123));
+  assert.deepEqual(seq.next(ack).value, frame(7));
+  assert.deepEqual(seq.next(frame(7, 1, 2)).value, frame(9));
+  assert.equal(seq.next().done, true);
+});
+
+test('7-bit packet counter wraps and retries are limited to explicit data NAKs', () => {
+  const seq = transfer(129);
+  seq.next();
+  seq.next(hello(1));
+  seq.next(ack);
+  for (let i = 0; i <= 128; i++) {
+    const pkt = seq.next(ack).value;
+    assert.ok(pkt);
+    assert.equal(pkt[4], i % 128);
+  }
+  for (let i = 0; i < 3; i++) seq.next(nak);
+  assert.throws(() => seq.next(nak), /acknowledged/);
+  assert.equal(seq.next().done, true);
+  for (const wrong of [nak, frame(6), frame(3, 127, 0), frame(7), new Uint8Array()]) {
+    const stopped = transfer();
+    stopped.next();
+    stopped.next(hello());
+    assert.throws(() => stopped.next(wrong), /acknowledged/);
+    assert.equal(stopped.next().done, true);
+  }
+});
+
+// Synthetic container has structurally correct sizes and CRC fields but no vendor data.
+function synthetic() {
+  const bytes = new Uint8Array(QME130_SIZE);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode('HTFW'));
+  bytes[6] = 1;
+  view.setUint32(8, bytes.length, true);
+  bytes.set(new TextEncoder().encode('QME-100'), 12);
+  bytes.set([86, 1, 3, 0, 0, 0, 4, 0], 28);
+  view.setUint32(36, bytes.length - 120, true);
+  let offset = 0;
+  const parts = [
+    [0, 0x20000, 3264516],
+    [1, 0x700000, 258048],
+    [2, 0x4e0000, 131072],
+    [16, 0x500000, 1793400],
+  ] as const;
+  for (const [i, [id, addr, len]] of parts.entries()) {
+    const p = 56 + i * 16;
+    view.setUint16(p, crc16Modbus(bytes.subarray(120 + offset, 120 + offset + len)));
+    bytes[p + 3] = id;
+    view.setUint32(p + 4, addr, true);
+    view.setUint32(p + 8, offset, true);
+    view.setUint32(p + 12, len, true);
+    offset += len;
+  }
+  view.setUint16(4, crc16Modbus(bytes.subarray(6)));
+  return bytes;
+}
+
+test('wrong model, length, table, section CRC, overall CRC and unrecognized digest all block simulation', async () => {
+  const bytes = synthetic();
+  await assert.rejects(verifyQmeFirmware(bytes.subarray(1)), /size/);
+  for (const [i, pattern] of [
+    [16, /header/],
+    [30, /header/],
+    [64, /section/],
+    [119, /section/],
+    [120, /CRC/],
+    [4, /checksum/],
+  ] as const) {
+    const bad = bytes.slice();
+    bad[i] = bad[i]! ^ 1;
+    await assert.rejects(verifyQmeFirmware(bad), pattern);
+  }
+  let started = false;
+  await assert.rejects(
+    simulateQmeUpdate(bytes, () => {
+      started = true;
+    }),
+    /Unknown QME-100 image/,
+  );
+  assert.equal(started, false);
+});
+
+test('198 backup entries must be valid and ordered, then compared on stable preset fields', () => {
+  const live = Array.from({ length: QME100_COUNT }, (_, slot) => {
+    const b = new Uint8Array(1200);
+    b[6] = b[12] = b[104] = slot;
+    for (let i = 0; i < 12; i++) {
+      b[108 + i] = i;
+      b.set([20, 0, 68, 0, i, 1, 15, 0], 120 + i * 72);
+    }
+    return parseQmePreset(b);
+  });
+  const presets = live.map((p) => ({ slot: qmeLabel(p.slot), name: p.name, prst: Buffer.from(qmePrst(p)).toString('base64') }));
+  const json = () => JSON.stringify({ format: 'QME-100/prst-base64', version: 1, presets });
+  assert.throws(() => verifyQmeBackup(json(), live.slice(1)));
+  live[13]!.bytes[78] = 33;
+  assert.equal(verifyQmeBackup(json(), live), 0);
+  live[0]!.bytes[132] = 1;
+  assert.equal(verifyQmeBackup(json(), live), 1);
+  const original = presets[0]!;
+  presets[0] = presets[1]!;
+  assert.throws(() => verifyQmeBackup(json(), live));
+  const broken = Buffer.from(original.prst, 'base64');
+  broken[350] = 42;
+  presets[0] = { ...original, prst: broken.toString('base64') };
+  assert.throws(() => verifyQmeBackup(json(), live), /Invalid preset file/);
+  presets.pop();
+  assert.throws(() => verifyQmeBackup(json(), live));
+});
+
+test('opt-in official QME-100 file completes all four sections', { skip: !process.env.QME_FIRMWARE }, async () => {
+  const input = readFileSync(process.env.QME_FIRMWARE!);
+  const result = await simulateQmeUpdate(input);
+  assert.deepEqual(
+    result.sections.map((s) => s.packets),
+    [25505, 2016, 1024, 14011],
+  );
+  assert.equal(result.packets, 42556);
+  const other = await simulateQmeUpdate(input, undefined, 185);
+  assert.equal(
+    other.packets,
+    other.sections.reduce((n, s) => n + Math.ceil(s.size / 185), 0),
+  );
+});
+
+test('replay compares both directions and fails on missing, mismatched and extra frames', () => {
+  const data = Uint8Array.of(0x12);
+  const parts = [{ id: 0, label: 'MCU', size: 1, address: 0, crc: 0, offset: 0 }];
+  const packet = frame(4, 0, 1, 2, 0, 3);
+  const capture = Buffer.concat([
+    frame(1),
+    hello(1),
+    frame(127, 0),
+    ack,
+    frame(2, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1),
+    ack,
+    packet,
+    nak,
+    packet,
+    ack,
+    frame(5, 123),
+    ack,
+    frame(7),
+    frame(7, 0, 1),
+    frame(9),
+  ]);
+  const replay = (trace: Uint8Array) => compareQmeTrace(data, parts, trace);
+  assert.deepEqual(replay(capture), { packetSize: 1, packets: 1, retries: 1, frames: 15 });
+  assert.throws(() => replay(capture.subarray(0, -1)), /#15/);
+  assert.throws(() => replay(Buffer.concat([capture, ack])), /#16/);
+  data[0] = 0;
+  assert.throws(() => replay(capture), /#7/);
+});

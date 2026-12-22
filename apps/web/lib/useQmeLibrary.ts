@@ -5,6 +5,7 @@ const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 export function useQmeLibrary(port: MidiPort) {
   const [presets, setPresets] = useState<QmePreset[]>([]);
+  const [firmware, setFirmware] = useState<string | null | undefined>(undefined);
   const [received, setReceived] = useState('—');
   const [failed, setFailed] = useState<number | null>(null);
   const [reading, setReading] = useState(true);
@@ -18,9 +19,16 @@ export function useQmeLibrary(port: MidiPort) {
     job.current = task;
     setFailed(null);
     setReading(true);
-    if (start === 0) setPresets([]);
+
     let slot = start;
     try {
+      if (start === 0) {
+        setPresets([]);
+        setFirmware(undefined);
+        const version = await link.version().catch(() => null);
+        if (job.current !== task) return;
+        setFirmware(version);
+      }
       for (; slot < QME100_COUNT && !task.signal.aborted; slot++) {
         let preset: QmePreset;
         try {
@@ -47,6 +55,8 @@ export function useQmeLibrary(port: MidiPort) {
 
   useEffect(() => {
     setReceived('—');
+    setFirmware(undefined);
+    setReading(true);
     setPresets([]);
     const link = qmeReader(port, (bytes) => setReceived(toHex(bytes)));
     reader.current = link;
@@ -67,5 +77,5 @@ export function useQmeLibrary(port: MidiPort) {
     await link.audition(firmware, slot, block, code, channel);
   }
 
-  return { audition, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  return { audition, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
 }

@@ -184,3 +184,26 @@
 .qme-fx label { display: flex; align-items: center; gap: 9px; margin-top: 14px; cursor: pointer; }
 .qme-fx input[type=checkbox] { width: 18px; height: 18px; min-height: 0; accent-color: var(--ws-amber); flex-shrink: 0; }
 .qme .qme-fx p { margin: 7px 0; font-size: .83rem; }
+
+.qme-offline { max-width: 980px; grid-template-columns: minmax(0, 1fr); }
+.qme-offline button { margin-top: 16px; }
+.qme-firmware {
+  scroll-margin-top: 92px; padding: 12px 16px; margin: 10px 0 14px; background: var(--ws-panel);
+  border-radius: 8px; box-shadow: var(--ws-bevel); font-size: .86rem;
+}
+.qme-firmware summary { cursor: pointer; color: var(--ws-ink-2); }
+.qme-firmware summary strong { color: var(--ws-ink); letter-spacing: .05em; }
+.qme-firmware summary span { display: inline-block; margin-left: 14px; }
+.qme-firmware :is(a, summary span, strong code, dt) { color: var(--ws-amber); }
+.qme-firmware p { margin-top: 10px; line-height: 1.45; }
+.qme-checks, .qme-parts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 14px 0; gap: 12px; }
+.qme-checks input, .qme-checks progress { display: block; margin-top: 8px; width: 100%; accent-color: var(--ws-amber); }
+.qme-parts { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+.qme-parts div { background: var(--ws-recess); padding: 10px; border-radius: 5px; }
+.qme-parts dd, .qme-hash { margin: 4px 0 0; font: .8rem var(--font-readout-stack); overflow-wrap: anywhere; }
+.qme-parts dd:last-child, .qme-hash { color: var(--ws-ink-2); }
+@media (max-width: 680px) {
+  .qme-checks { grid-template-columns: minmax(0,1fr); }
+  .qme-parts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .qme-firmware summary span { display: block; margin: 4px 0 0 18px; }
+}

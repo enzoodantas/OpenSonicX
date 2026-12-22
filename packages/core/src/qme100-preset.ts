@@ -58,30 +58,49 @@ export function parseQmePreset(bytes: Uint8Array) {
 
 export type QmePreset = ReturnType<typeof parseQmePreset>;
 
-/** Web MIDI delivers complete SysEx frames. Only accept the seven pages for a stored preset. */
-export function qmePages(slot: number) {
-  checkSlot(slot);
-  const data = new Uint8Array(SIZE);
+/** Reassemble full editor responses. A partial system reply cannot authorize an audition. */
+function recordPages<T>(size: number, parse: (data: Uint8Array) => T) {
+  const data = new Uint8Array(size);
   const seen = new Set<number>();
-  return (frame: Uint8Array): QmePreset | null => {
-    if (!PREFIX.every((n, i) => frame[i] === n) || frame[8] !== 0x12 || frame[9]! + 128 * frame[10]! !== SIZE) return null;
+  return (frame: Uint8Array): T | null => {
+    if (!PREFIX.every((n, i) => frame[i] === n) || frame[8] !== 0x12 || frame[9]! + 128 * frame[10]! !== size) return null;
     const offset = frame[11]! + 128 * frame[12]!;
-    const length = Math.min(PAGE, SIZE - offset);
-    if (frame[11]! > 127 || offset % PAGE !== 0 || length <= 0 || frame.length !== 14 + length * 2 || frame.at(-1) !== 0xf7 || seen.has(offset)) {
+    const length = Math.min(PAGE, size - offset);
+    if (frame.subarray(9, 13).some((b) => b > 127) || offset % PAGE !== 0 || length <= 0 || frame.length !== 14 + length * 2 || frame.at(-1) !== 0xf7 || seen.has(offset)) {
       throw new Error('Invalid or duplicate QME-100 page');
     }
     data.set(collapse(frame.subarray(13, -1)), offset);
     seen.add(offset);
-    if (seen.size < Math.ceil(SIZE / PAGE)) return null;
+    return seen.size < Math.ceil(size / PAGE) ? null : parse(data);
+  };
+}
+
+export function qmePages(slot: number) {
+  checkSlot(slot);
+  return recordPages(SIZE, (data) => {
     const preset = parseQmePreset(data);
     if (preset.slot !== slot) throw new Error('Unexpected preset slot');
     return preset;
-  };
+  });
+}
+
+// Request 0x1006 returns an 814-byte settings snapshot on the QME-100.
+// Keep only the version from record 0x1007. Never persist the other settings.
+export function qmeVersionRequest() {
+  return Uint8Array.of(...PREFIX, 0x11, 4, 0, 0, 0, ...expand([6, 16, 0, 0]), 0xf7);
+}
+
+export function qmeVersionPages() {
+  return recordPages(814, (data) => {
+    if (![7, 16, 76, 0].every((b, i) => data[i] === b) || !data[4] || data[7] !== 0) throw new Error('Unknown QME-100 version record');
+    return data.subarray(4, 7).join('.');
+  });
 }
 
 /** One listener owns the port. A scan never overlaps two requests, even on cancellation. */
 export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void) {
   let closed = false;
+  let detected: string | null = null;
   let pending: { receive: (bytes: Uint8Array) => void; cancel: () => void } | null = null;
   port.listen((bytes) => {
     if (bytes[0]! < 0xf0) onChannel(bytes);
@@ -122,11 +141,16 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
     return Uint8Array.of(...PREFIX, 0x12, payload.length, 0, 0, 0, ...expand(payload), 0xf7);
   }
   return {
+    async version() {
+      detected = null;
+      detected = await exchange(qmeVersionRequest(), qmeVersionPages());
+      return detected;
+    },
     async read(slot: number): Promise<QmePreset> {
       return exchange(qmeReadRequest(slot), qmePages(slot));
     },
     async audition(firmware: string, slot: number, block: string, code: number, channel: number) {
-      if (firmware !== '1.3.0') throw new Error('QME-100 firmware 1.3.0 required');
+      if (firmware !== '1.3.0' || detected !== firmware) throw new Error('QME-100 firmware 1.3.0 required');
       checkSlot(slot);
       const { target } = qmeTarget(block, code);
       const index = QME100_BLOCKS.indexOf(target);

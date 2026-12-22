@@ -4,6 +4,15 @@ import { wireMidi } from './fixtures.ts';
 
 const port = 'Matribox II MIDI 1';
 
+function versionPages(minor: number, patch: number) {
+  const data = new Uint8Array(814);
+  data.set([7, 16, 76, 0, 1, minor, patch, 0]);
+  return Array.from({ length: 5 }, (_, i) => {
+    const start = i * 185;
+    return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 46, 6, start % 128, start >> 7, ...expand(data.subarray(start, start + 185)), 247);
+  });
+}
+
 function savedSlot(slot: number) {
   const bytes = new Uint8Array(1200);
   bytes[6] = bytes[12] = bytes[104] = slot;
@@ -26,6 +35,7 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
     page,
     {
       [port]: async (bytes) => {
+        if (bytes[8] === 17 && bytes.length === 22) return versionPages(2, 1);
         if (bytes[8] !== 17 || bytes.length !== 46) {
           changes.push([...bytes]);
           return [];
@@ -39,6 +49,8 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
   );
   await page.goto('/');
   await expect(page.locator('.qme-saved h2')).toContainText('Demo 1');
+  const firmware = page.locator('.qme-firmware');
+  await expect(firmware.locator('summary code')).toHaveText('1.2.1');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Resume reading' }).click();
   await page.locator('.qme-list button').nth(1).click();
@@ -56,6 +68,12 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
   await loadCatalog('<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo amp"><Knob ID="1" idx="0" Name="Gain" Suffix="dB"/></Alg></Catalog></Root>');
   await expect(page.locator('.qme-saved .qme-params dd')).toHaveText('6.5 dB');
   await page.locator('.qme-heading select').selectOption('2');
+  await expect(page.locator('.qme-fx input')).toHaveCount(0);
+  await expect(page.locator('.qme-fx > .qme-row > .qme-load')).toBeDisabled();
+  await firmware.locator('summary').click();
+  await expect(firmware.locator('[accept=".json"]')).toBeDisabled();
+  await firmware.locator('[accept=".bin"]').setInputFiles({ name: 'wrong.bin', mimeType: 'application/octet-stream', buffer: Buffer.from('other') });
+  await expect(firmware.getByRole('alert')).toBeVisible();
   await page.locator('.qme-saved .qme-load').click();
   await page.locator('dialog[open]').getByText('Cancel').click();
   expect(changes).toEqual([]);
@@ -79,6 +97,7 @@ test('1.3.0 models can be exported offline and require explicit confirmation to 
     page,
     {
       [port]: async (bytes) => {
+        if (bytes[8] === 17 && bytes.length === 22) return versionPages(3, 0);
         if (bytes[8] === 17) return savedSlot(collapse(bytes.subarray(13, -1))[6]!);
         changes.push([...bytes]);
         if (bytes[8] !== 18) return [];
@@ -111,4 +130,32 @@ test('1.3.0 models can be exported offline and require explicit confirmation to 
   await expect(fx.getByRole('status')).toBeVisible();
   await expect.poll(() => changes.length).toBe(3);
   expect(changes[2]).toEqual([176, 56, 127]);
+});
+
+test('a failed version read keeps the library available and blocks live effects', async ({ page }) => {
+  const writes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] === 17 && bytes.length === 22) {
+          const frames = versionPages(3, 0);
+          return [frames[0]!, frames[0]!];
+        }
+        if (bytes[8] === 17 && bytes.length === 46) return savedSlot(collapse(bytes.subarray(13, -1))[6]!);
+        writes.push([...bytes]);
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  await expect(page.locator('.qme-firmware summary code')).toHaveText('unverified');
+  await expect(page.locator('.qme-saved h2')).toContainText('Demo 1');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.locator('.qme-heading select').selectOption('1');
+  await expect(page.locator('.qme-fx input')).toHaveCount(0);
+  await expect(page.locator('.qme-fx > .qme-row > .qme-load')).toBeDisabled();
+  await expect(page.locator('.qme-fx').getByText(/Export copy/)).toBeEnabled();
+  expect(writes).toEqual([]);
 });

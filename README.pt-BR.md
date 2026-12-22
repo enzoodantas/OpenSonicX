@@ -22,11 +22,21 @@ Abra **`dist/Matribox-II.html`** no Chrome e clique em **Conectar MIDI**. Para u
 3. Exporte um `.prst` ou baixe os 198 presets juntos em JSON. Essa exportação experimental exclui os arquivos IR e NAM. Mantenha também o backup do editor oficial até validarmos a restauração.
 4. Escolha o canal de **Input Ch (USB)** para liberar os controles MIDI do som atual. **Carregar na pedaleira** pede confirmação porque a troca descarta edições pendentes. A gravação na memória e a restauração de backups ainda estão em desenvolvimento.
 
+### Firmware da QME-100 no Linux
+
+O painel **Firmware · USB** consulta a versão instalada. Testamos a leitura com uma Matribox II 1.2.1. Abra o painel e escolha o [arquivo original da Sonicake](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) `QME-100_FW_USB_V1.3.0.bin`. O editor confere o modelo, os tamanhos, os CRCs e o SHA-256, depois simula a transferência em memória. No HTML portátil, **Firmware · Offline** também funciona sem cabo.
+
+Depois de ler as 198 posições, abra `Matribox-II-198.json` no mesmo painel para conferir a cópia com os presets da pedaleira. O JSON não inclui IRs nem capturas NAM.
+
+![Conferência do firmware 1.3.0 e dos 198 presets em uma Matribox II 1.2.1](docs/media/qme100-firmware.png)
+
+**A simulação não instala o firmware.** O protocolo do carregador de inicialização ainda precisa ser validado na QME-100. Veja os [testes, limites e comandos para o terminal](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
+
 ### Efeitos do firmware 1.3.0
 
 O painel reconhece **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze**. Selecione um preset e um efeito e abra a lista de parâmetros para ver os valores iniciais. **Exportar cópia** cria um `.prst` com o bloco habilitado e mantém o original. Em firmware anterior, use apenas a exportação local. A cópia requer a versão 1.3.0 para tocar.
 
-**Testar na pedaleira** é experimental. Confira a versão em **GLOBAL → About** antes de marcar a confirmação. A versão é informada manualmente. O teste recarrega o preset, substitui o modelo e envia o comando de ativação, descartando alterações pendentes. A gravação permanente fica a cargo do botão SAVE da pedaleira. A troca de modelo foi testada em simulação. O painel não instala firmware.
+**Testar na pedaleira** é experimental. O editor exige que a leitura USB e a sua conferência em **GLOBAL → About** indiquem 1.3.0. Se a versão estiver ausente ou for diferente, a exportação local permanece disponível. O teste recarrega o preset, substitui o modelo e envia o comando de ativação, descartando alterações pendentes. A gravação permanente fica a cargo do botão SAVE da pedaleira. A troca de modelo foi testada em simulação. O painel não instala firmware.
 
 A adaptação usa a [implementação de Phellipe Andrade sob licença MIT](https://github.com/phellipeandrade/matribox-ii-mcp-server). Veja os [créditos e as licenças](THIRD_PARTY_NOTICES.md).
 

@@ -10,10 +10,11 @@ import { useI18n } from './I18n';
 interface Props {
   preset: QmePreset;
   ready: boolean;
+  firmware: string | null | undefined;
   audition: (firmware: string, block: string, code: number) => Promise<void>;
 }
 
-export function QmeEffects({ preset, ready, audition }: Props) {
+export function QmeEffects({ preset, ready, firmware, audition }: Props) {
   const { t } = useI18n();
   const [effect, choose] = useState(QME130_EFFECTS[0]!);
   const [block, setBlock] = useState(effect.blocks[0]!);
@@ -21,12 +22,13 @@ export function QmeEffects({ preset, ready, audition }: Props) {
   const [state, setState] = useState<'idle' | 'confirm' | 'pending' | 'success' | 'failed'>('idle');
   const busy = state === 'pending';
   const label = qmeLabel(preset.slot);
-  const allowed = ready && confirmed && !busy;
+  const compatible = firmware === '1.3.0';
+  const allowed = compatible && ready && confirmed && !busy;
   async function play() {
     if (!allowed || state !== 'confirm') return;
     setState('pending');
     try {
-      await audition('1.3.0', block, effect.code);
+      await audition(firmware, block, effect.code);
       setState('success');
     } catch {
       setState('failed');
@@ -97,18 +99,20 @@ export function QmeEffects({ preset, ready, audition }: Props) {
           {t('qme.fxTry')}
         </button>
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(e) => {
-            check(e.target.checked);
-            setState('idle');
-          }}
-        />
-        {t('qme.fxCheck')}
-      </label>
-      {!confirmed ? <p>{t('qme.fxVersion')}</p> : !ready && <p>{t('qme.fxReady')}</p>}
+      {compatible && (
+        <label>
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(e) => {
+              check(e.target.checked);
+              setState('idle');
+            }}
+          />
+          {t('qme.fxCheck')}
+        </label>
+      )}
+      {!compatible ? <p>{t('qme.fxVersion')}</p> : !ready && <p>{t('qme.fxReady')}</p>}
       {state === 'failed' && <p role="alert">{t('qme.fxFailed')}</p>}
       {state === 'success' && <p role="status">{t('qme.fxSuccess')}</p>}
       <Dialog open={state === 'confirm' || busy} locked={busy} title={t('qme.fxTry')} onClose={() => setState('idle')}>

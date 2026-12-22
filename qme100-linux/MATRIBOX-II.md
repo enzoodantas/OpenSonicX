@@ -60,6 +60,62 @@ A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador fi
 3. Registre se aparecem dados e quais canais são usados. Uma entrada aberta sem mensagens não comprova falha. A tabela do manual descreve comandos recebidos pela pedaleira, sem garantir que um movimento físico transmita o mesmo comando.
 4. Para repetir a verificação simulada sem hardware, execute `node teste-midi.cjs`. Ela cobre filtragem de nomes, mensagens, desconexão, reconexão, portas ambíguas e parada da escuta.
 
+## Verificação local e simulação
+
+**A leitura da versão foi validada em uma QME-100 física com 1.2.1. A transferência de firmware foi simulada.** O painel e a ferramenta de terminal não colocam a unidade em modo de atualização nem gravam firmware.
+
+1. Abra o HTML portátil e expanda **Firmware · Offline**, ou conecte a pedaleira e abra **Firmware · USB**. Selecione o `.bin` oficial da versão 1.3.0. O arquivo permanece no computador.
+2. Com a pedaleira conectada, espere a leitura de 198 posições. Selecione o backup `Matribox-II-198.json` já salvo ou baixe uma cópia pelo botão **Backup**. Se o arquivo estiver em um ZIP, extraia o JSON primeiro.
+3. O verificador exige todos os slots em ordem e reconstrói os 198 arquivos, conferindo estrutura, CRC-32 e soma final. Ele compara nome, ordem e dados dos 12 blocos com a leitura USB. Campos de serviço que podem mudar entre leituras ficam fora da comparação. A verificação não testa restauração, IRs, capturas NAM ou ajustes globais.
+4. Se a versão USB estiver ausente ou divergir de **GLOBAL → About**, reconecte a unidade e repita a leitura. A exportação de cópias funciona com firmware antigo. O teste ao vivo dos seis efeitos novos exige a leitura USB de 1.3.0 e confirmação no painel.
+
+### Como a versão é lida
+
+Na conexão e a cada leitura completa, o editor solicita o registro `0x1006` por SysEx. A unidade testada devolveu cinco páginas, com 814 bytes de dados após remontagem. O primeiro registro começa com `07 10 4C 00 01 02 01 00`. Os dados de versão coincidiram com **1.2.1** no visor. Uma resposta incompleta, duplicada ou com formato desconhecido não libera o teste ao vivo. Os demais ajustes do registro são descartados.
+
+Em 22/12/2026, um teste no Chrome permitiu somente a consulta de versão e as 198 leituras de presets. As 199 mensagens foram suficientes para confirmar a versão e comparar o backup. O teste de 1.3.0 conectado usa uma porta MIDI simulada.
+
+### Arquivo aceito
+
+O verificador aceita apenas o arquivo original `QME-100_FW_USB_V1.3.0.bin` de 5.447.156 bytes. A referência SHA-256 é calculada sobre a cópia obtida da Sonicake, sem assinatura digital verificada pelo projeto.
+
+```text
+da4c40a48673c5c4e6ec37717f9cb78d0dc7c461eb5c47757d0a5f89398e5561
+```
+
+O arquivo HTFW começa com um cabeçalho de 56 bytes e quatro entradas de 16 bytes. Os deslocamentos partem do byte 120. O CRC-16/MODBUS do arquivo cobre os bytes a partir da posição 6 e vale `3767`. Cada seção tem CRC próprio. A imagem contém um banco de presets e exige cuidado com os dados de usuário.
+
+| Seção | ID | Bytes | CRC-16 | Pacotes de 128 bytes |
+| --- | --- | ---: | --- | ---: |
+| MCU | 0 | 3.264.516 | B267 | 25.505 |
+| IR | 1 | 258.048 | 1219 | 2.016 |
+| Presets | 2 | 131.072 | 3517 | 1.024 |
+| DSP | 16 | 1.793.400 | ED1F | 14.011 |
+
+### Diagnóstico sem USB
+
+Na raiz do repositório, com Node.js 22.18 ou superior, execute a simulação com seu arquivo local. O teste opcional usa também um segundo tamanho de pacote. A imagem de firmware não acompanha o código.
+
+```sh
+FW="/caminho/QME-100_FW_USB_V1.3.0.bin"
+node qme100-linux/firmware.mts "$FW"
+QME_FIRMWARE="$FW" node --test packages/core/test/qme100*.test.ts
+```
+
+O simulador em `packages/core/src/qme100-bootloader.ts` processa quatro seções em ordem. Um receptor em memória confere cabeçalho, sequência, preenchimento, soma e cada byte reconstruído. Os 42.556 pacotes são o resultado de **128 bytes escolhidos para o teste**. O tamanho real depende da resposta do carregador. O modelo foi elaborado a partir do formato da QME-100 e do fluxo do editor oficial. Usamos o [protocolo da Pro](https://github.com/zxmarcos/matribox-studio/blob/main/matribox/usb/qmeupdate.py) para comparação. A Pro usa outro contêiner e outra sequência de versão.
+
+Se já existir uma captura de uma atualização oficial autorizada da QME-100, o segundo argumento permite compará-la sem conectar a pedaleira.
+
+```sh
+node qme100-linux/firmware.mts "$FW" conversa.syx
+```
+
+O formato esperado é uma sequência binária contínua de mensagens SysEx completas, em ambas as direções, alternando envio e resposta. Começa na consulta de identificação do carregador e termina no pedido de reinício, sem cabeçalhos USB ou marcas de tempo. O comparador para na primeira divergência e indica o número da mensagem. Uma captura pode conter firmware e identificadores privados. Mantenha-a fora do repositório.
+
+### O que falta validar no hardware
+
+A identificação do carregador, o tamanho dos pacotes, as confirmações de seção, o tratamento de erro e o reinício ainda precisam de evidência em uma QME-100. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
+
 ## Atualização da pedaleira
 
 A [página oficial da QME-100](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) lista o firmware 1.3.0 de 03/06/2026. A página identifica o editor como 1.3.0, mas o arquivo de Windows disponível pelo link contém o editor 1.3.1 e as notas de 25/07/2026. A Sonicake disponibiliza o editor para Windows e macOS.
@@ -84,7 +140,7 @@ O painel inclui a identificação desses seis modelos mesmo sem XML. Conferimos 
 
 Para incluir o catálogo completo na edição portátil pessoal, use `QME_CATALOG="/caminho/absoluto/algorithm.xml" npm run build:qme100 -w @pocket-master/web`. O HTML resultante contém seu XML. Mantenha-o local.
 
-Só marque a confirmação da versão quando **GLOBAL → About** indicar 1.3.0. O painel depende dessa informação manual. Selecione o canal MIDI e aguarde o fim da leitura. Ao confirmar **Testar na pedaleira**, o painel recarrega a posição, aguarda o eco da seleção, envia a troca de modelo e aguarda a resposta antes de ativar o bloco via CC. Sem resposta, interrompe o teste. A prévia da cadeia continua mostrando o timbre salvo. Confira a pedaleira antes de usar SAVE. O teste ao vivo foi validado em simulação.
+Só marque a confirmação da versão quando **GLOBAL → About** indicar 1.3.0. A opção só aparece quando a leitura por USB também indica 1.3.0. Selecione o canal MIDI e aguarde o fim da leitura. Ao confirmar **Testar na pedaleira**, o painel recarrega a posição, aguarda o eco da seleção, envia a troca de modelo e aguarda a resposta antes de ativar o bloco via CC. Sem resposta, interrompe o teste. A prévia da cadeia continua mostrando o timbre salvo. Confira a pedaleira antes de usar SAVE. O teste ao vivo foi validado em simulação.
 
 ## Procedência do OpenSonicX
 

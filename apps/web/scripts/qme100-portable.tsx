@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useState, useEffect } from 'react';
+import { QmeFirmware } from '@/components/QmeFirmware';
 import { Qme100Panel } from '@/components/Qme100Panel';
 import { LanguageSwitch, I18nProvider } from '@/components/I18n';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -78,7 +79,7 @@ function App() {
       {port ? (
         <Qme100Panel port={port} catalog={bundled} />
       ) : (
-        <main className="qme">
+        <main className="qme qme-offline">
           <div>
             <h1>Matribox II</h1>
             <p role="status">{status}</p>
@@ -88,6 +89,7 @@ function App() {
               </button>
             )}
           </div>
+          <QmeFirmware />
         </main>
       )}
     </>

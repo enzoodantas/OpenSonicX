@@ -22,11 +22,19 @@ Open **`dist/Matribox-II.html`** in Chrome and click **Conectar MIDI**. For the 
 3. Export one `.prst` or download all 198 as a JSON archive. This experimental export excludes IR and NAM files. Keep a separate official backup until restore has been verified.
 4. Select **Input Ch (USB)** to enable live MIDI controls for the current sound. **Load on pedal** asks for confirmation because switching discards unsaved edits. Saving to pedal memory and restoring backups are still pending.
 
+### QME-100 firmware on Linux
+
+**Firmware · USB** reads the installed version. Tested on a Matribox II running 1.2.1. Open the panel and select [Sonicake’s official](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) `QME-100_FW_USB_V1.3.0.bin`. The editor checks the model, sizes, CRCs and SHA-256 before simulating the transfer in memory. **Firmware · Offline** also works without a pedal in the portable HTML build.
+
+Once all 198 slots are loaded, select your `Matribox-II-198.json` backup to check its contents against the pedal. Keep separate copies of IRs and NAM captures.
+
+**The simulation does not install firmware.** The QME-100 bootloader exchange still needs hardware validation. See the [Linux checks and replay notes](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação). To simulate on the command line, run `node qme100-linux/firmware.mts /path/to/QME-100_FW_USB_V1.3.0.bin`.
+
 ### Firmware 1.3.0 effects
 
 The panel recognizes **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.
 
-**Try on pedal** is experimental. Check **GLOBAL → About** before confirming the firmware version manually. Auditioning reloads the preset, switches the model and sends an enable command. Unsaved changes are lost. Use SAVE on the pedal for permanent storage. Model switching has been tested in simulation. The panel does not install firmware.
+**Try on pedal** is experimental. Both the USB version query and your check in **GLOBAL → About** must indicate 1.3.0. An unknown or different version keeps auditioning disabled. Auditioning reloads the preset, switches the model and sends an enable command. Unsaved changes are lost. Use SAVE on the pedal for permanent storage. Model switching has been tested in simulation. The panel does not install firmware.
 
 Protocol work draws on [Phellipe Andrade’s MIT-licensed implementation](https://github.com/phellipeandrade/matribox-ii-mcp-server). See [third-party notices](THIRD_PARTY_NOTICES.md).
 

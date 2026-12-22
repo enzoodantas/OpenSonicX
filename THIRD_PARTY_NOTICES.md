@@ -9,7 +9,9 @@ sections and the writes of footswitch functions and quick knobs (`packages/core/
 `assignments.ts`), the drum machine's protocol and its genre and pattern names
 (`packages/core/src/matribox/drum.ts`, from waveod's `src/model/drum_names.c`), the layout of the
 further global settings (`globals.ts`), the user IR rename (`ir.ts`) and the tempo-division table and
-ms formula (`sync.ts`, from matribox-studio's `sdk/matribox_module.h` and waveod's `src/model/param_format.c`). Both are under this license:
+ms formula (`sync.ts`, from matribox-studio's `sdk/matribox_module.h` and waveod's `src/model/param_format.c`). The QME-100 offline transfer simulator
+(`packages/core/src/qme100-bootloader.ts`) also draws on the related Pro message format documented
+in matribox-studio's `matribox/usb/qmeupdate.py`. Both projects are under this license.
 
 MIT License
 

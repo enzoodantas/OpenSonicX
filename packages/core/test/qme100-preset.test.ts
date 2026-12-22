@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import { expand, collapse } from '../src/frame.ts';
 import { QME130_EFFECTS, qmeEffect } from '../src/qme100-effects.ts';
-import { qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest } from '../src/qme100-preset.ts';
+import { qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest, qmeVersionPages, qmeVersionRequest } from '../src/qme100-preset.ts';
 import type { MidiPort } from '../src/link.ts';
 
 function fixture() {
@@ -19,6 +19,15 @@ function fixture() {
   view.setUint32(132 + 6 * 72, 0xfffeab12, true);
   bytes[1199] = 253;
   return bytes;
+}
+
+function versionPages(minor: number, patch: number) {
+  const data = new Uint8Array(814);
+  data.set([7, 16, 76, 0, 1, minor, patch, 0]);
+  return Array.from({ length: 5 }, (_, i) => {
+    const start = i * 185;
+    return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 46, 6, start % 128, start >> 7, ...expand(data.subarray(start, start + 185)), 247);
+  });
 }
 
 function pages() {
@@ -139,6 +148,20 @@ test('firmware 1.3.0 copies change just the requested block, in storage order', 
   assert.deepEqual(original.bytes, fixture());
 });
 
+test('0x1006 identifies app firmware only with all system pages and a matching 0x1007 record', () => {
+  assert.deepEqual([...qmeVersionRequest()], [240, 33, 37, 126, 71, 80, 45, 50, 17, 4, 0, 0, 0, 0, 6, 1, 0, 0, 0, 0, 0, 247]);
+  const frames = versionPages(2, 1);
+  const accept = qmeVersionPages();
+  assert.equal(accept(pages()[0]!), null);
+  assert.deepEqual(frames.reverse().map(accept), [null, null, null, null, '1.2.1']);
+  const invalid = versionPages(3, 0);
+  invalid[0]![14] = 8;
+  assert.throws(() => invalid.map(qmeVersionPages()), /Unknown/);
+  const duplicate = qmeVersionPages();
+  duplicate(frames[1]!);
+  assert.throws(() => duplicate(frames[1]!), /duplicate/);
+});
+
 test('audition blocks old firmware, unknown model/slot, wrong acknowledgments and persistent writes', async () => {
   let receiver: Parameters<MidiPort['listen']>[0] = null;
   const sent: Uint8Array[] = [];
@@ -153,10 +176,20 @@ test('audition blocks old firmware, unknown model/slot, wrong acknowledgments an
   const deliver = (bytes: Uint8Array) => receiver?.(bytes);
   const link = qmeReader(port, () => {});
   for (const version of ['1.2.1', '1.3.1', '']) await assert.rejects(link.audition(version, 197, 'NR', 33, 1));
+  await assert.rejects(link.audition('1.3.0', 197, 'NR', 33, 1));
+  assert.equal(sent.length, 0);
+  const old = link.version();
+  versionPages(2, 1).forEach(deliver);
+  assert.equal(await old, '1.2.1');
+  await assert.rejects(link.audition('1.3.0', 197, 'NR', 33, 1));
+  const identified = link.version();
+  versionPages(3, 0).forEach(deliver);
+  assert.equal(await identified, '1.3.0');
+  assert.deepEqual(sent, [qmeVersionRequest(), qmeVersionRequest()]);
+  sent.length = 0;
   await assert.rejects(link.audition('1.3.0', 197, 'AMP', 33, 1));
   await assert.rejects(link.audition('1.3.0', 197, 'NR', 33, 0));
   await assert.rejects(link.audition('1.3.0', 198, 'NR', 33, 1));
-  assert.equal(sent.length, 0);
   const testModel = link.audition('1.3.0', 197, 'NR', 33, 1);
   assert.deepEqual([...collapse(sent[0]!.subarray(13, -1))], [8, 16, 4, 0, 0, 0, 197, 0]);
   deliver(qmeReadRequest(197));

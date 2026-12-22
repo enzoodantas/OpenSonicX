@@ -5,6 +5,7 @@ import { qmeEffect, qmeLabel, QME100_SLOTS, QME100_SWITCHES, QME100_LEVELS, qme1
 import { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { QmeLibrary, StoredChain } from './QmeLibrary';
 import type { QmeCatalog } from '@/lib/qmeCatalog';
+import { QmeFirmware } from './QmeFirmware';
 import { QmeEffects } from './QmeEffects';
 import { Qme100Pedal } from './Qme100Pedal';
 import { Dialog } from './Dialog';
@@ -94,11 +95,13 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
             <p>{channel ? t('qme.note') : t('qme.setup')}</p>
           </div>
         </header>
+        <QmeFirmware version={library.firmware} presets={library.presets} />
         {current && <StoredChain bundled={catalog} preset={current} canLoad={!!channel && !library.reading} load={() => setConfirm(true)} />}
         {current && (
           <QmeEffects
             key={`fx-${slot}`}
             preset={current}
+            firmware={library.firmware}
             ready={!!channel && !library.reading}
             audition={async (firmware, block, code) => {
               setStates({});

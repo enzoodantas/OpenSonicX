@@ -73,3 +73,5 @@ export * from './tone/pocket-master.ts';
 export * from './tone/matribox.ts';
 export * from './tone/convert.ts';
 export * from './qme100-effects.ts';
+export * from './qme100-firmware.ts';
+export { simulateQmeUpdate, type QmeSimulation } from './qme100-bootloader.ts';
