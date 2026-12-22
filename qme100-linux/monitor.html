@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Matribox II · Monitor MIDI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101417;color:#eff3ee;font:16px/1.55 system-ui,sans-serif}
+main{max-width:790px;margin:auto;padding:clamp(24px,7vw,78px) 20px}
+header,section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+header,small,output{font:600 13px/1.5 monospace;letter-spacing:.06em}
+header{color:#6ee6bd;border-bottom:1px solid #394342;padding-bottom:18px}
+h1{font-size:clamp(31px,6vw,52px);letter-spacing:-.05em;margin:28px 0 8px}
+p{color:#b9c5c6;margin:0 0 24px;max-width:65ch}
+button{background:#77edc1;color:#07271f;padding:12px 19px;border:none;border-radius:8px;cursor:pointer;font:600 15px system-ui}
+button:disabled{opacity:.6}
+button#clear{background:#263037;color:#e7eeee}
+#state{flex:1;min-width:190px}
+#state:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#939fa6;margin-right:9px}
+#state.live:before{background:#77edc1}
+article{margin:28px 0 18px;background:#192025;border:1px solid #344044;border-radius:14px;overflow:hidden}
+article section{padding:14px 18px}
+ol{margin:0;padding:0;list-style:none;max-height:340px;min-height:152px;overflow:auto;background:#0b1013}
+li{display:flex;gap:12px 22px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid #263037;font:14px/1.4 monospace}
+li:empty{display:none}
+code{color:#77edc1;min-width:9ch}
+time,small{color:#a9b7bf}
+ol:empty:after{content:"Nenhuma mensagem recebida.";display:block;padding:45px 12px;text-align:center;color:#a9b7bf}
+footer{font-size:14px;color:#a9b7bf}
+</style>
+<main>
+<header><span>SONICAKE / QME-100</span><span>SOMENTE LEITURA</span></header>
+<h1>Matribox II</h1>
+<p>Autorize o acesso MIDI e mova o pedal de expressão. Se a pedaleira transmitir mensagens, elas aparecerão aqui.</p>
+<section><span id="state" role="status">Escuta parada.</span><button id="start">Iniciar escuta</button></section>
+<article>
+<section><div><small>ENTRADA MIDI</small> &nbsp; <output id="count">0</output></div><button id="clear">Limpar</button></section>
+<ol id="events" aria-label="Últimas mensagens MIDI"></ol>
+</article>
+<footer>Últimas 80 mensagens, da mais recente à mais antiga. A ausência de eventos pode significar que o controle só atua internamente. A página funciona localmente, sem gravar áudio ou enviar comandos.</footer>
+</main>
+<script src="midi.js"></script>
+<script>
+const start = document.getElementById("start");
+const state = document.getElementById("state");
+const count = document.getElementById("count");
+const list = document.getElementById("events");
+let stopListening;
+let total = 0;
+function show(text, live = false) {
+  state.textContent = text;
+  state.classList.toggle("live", live);
+}
+function receive(data) {
+  const row = document.createElement("li");
+  const time = document.createElement("time");
+  const bytes = document.createElement("code");
+  time.textContent = new Date().toLocaleTimeString("pt-BR");
+  bytes.textContent = Array.from(data, n => n.toString(16).padStart(2,"0")).join(" ").toUpperCase();
+  row.append(time, bytes, describeMessage(data));
+  list.prepend(row);
+  if (list.childElementCount > 80) list.lastChild.remove();
+  count.textContent = ++total;
+}
+document.getElementById("clear").onclick = () => {
+  list.replaceChildren();
+  count.textContent = total = 0;
+};
+start.onclick = async () => {
+  if (stopListening) {
+    stopListening();
+    stopListening = null;
+    start.textContent = "Iniciar escuta";
+    return;
+  }
+  start.disabled = true;
+  try {
+    show("Aguardando permissão MIDI…");
+    const access = await navigator.requestMIDIAccess({sysex:false});
+    stopListening = createMonitor(access, show, receive);
+    start.textContent = "Parar escuta";
+  } catch (e) {
+    show("Acesso MIDI indisponível. Confira a permissão do Chrome e tente novamente.");
+  } finally {
+    start.disabled = false;
+  }
+};
+if (!navigator.requestMIDIAccess) {
+  start.disabled = true;
+  show("Web MIDI indisponível. Abra esta página no Chrome em localhost.");
+}
+</script>
+</html>
