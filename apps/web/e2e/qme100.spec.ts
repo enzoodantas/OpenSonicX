@@ -14,7 +14,7 @@ function versionPages(minor: number, patch: number, settings?: Uint8Array) {
   });
 }
 
-function savedSlot(slot: number) {
+function savedSlot(slot: number, amp = 2) {
   const bytes = new Uint8Array(1200);
   bytes.set([0, 0, 4, 0, 1, 0]);
   bytes[6] = bytes[12] = bytes[104] = slot;
@@ -23,6 +23,7 @@ function savedSlot(slot: number) {
     bytes[108 + i] = i;
     bytes.set([20, 0, 68, 0, i, 1, 15, 0, i, 0, 0, 0], 120 + i * 72);
   }
+  bytes[120 + 2 * 72 + 8] = amp;
   new DataView(bytes.buffer).setFloat32(132 + 2 * 72 + 4, 6.5, true);
   return Array.from({ length: 7 }, (_, i) => {
     const start = i * 185;
@@ -93,6 +94,57 @@ test('QME-100 preview, 3D rotation and catalog are local until a load is confirm
   await expect(page.locator('.qme-grid')).toHaveCount(0);
 });
 
+test('QME-100 remembers model names, shows the preview separately and lets you drag a knob without sending MIDI', async ({ page }) => {
+  const changes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] === 17 && bytes.length === 22) return versionPages(3, 0);
+        if (bytes[8] === 17) {
+          const slot = collapse(bytes.subarray(13, -1))[6]!;
+          return savedSlot(slot, slot === 0 ? 2 : 3);
+        }
+        changes.push([...bytes]);
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  const open = (xml: string) => page.locator('.qme-detail input').setInputFiles({ name: 'algorithm.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+  await open(`<Root>
+    <Catalog Name="AMP"><Alg Code="2" Name="Brit 50"/><Alg Code="3" Name="Clean"/></Catalog>
+    <Catalog Name="FX1"><Alg Code="0" Name="Drive"/></Catalog>
+    <Catalog Name="NR"><Alg Code="5" Name="Gate"><Knob ID="0" Name="Threshold" Dmin="0" Dmax="100" step="1"/></Alg></Catalog>
+  </Root>`);
+  const chain = page.locator('.qme-chain');
+  const switches = page.locator('.qme-blocks');
+  await expect(chain.locator('[aria-label="AMP On"]')).toContainText('Brit 50');
+  await open('<bad>');
+  await expect(page.locator('.qme-saved [role=alert]')).toBeVisible();
+  await page.reload();
+  await expect(chain.locator('[aria-label="FX1 On"]')).toContainText('Drive');
+  await expect(switches.getByRole('group', { name: 'NR' })).toContainText('Gate');
+  await page.locator('.qme-list button').nth(1).click();
+  await expect(chain.locator('[aria-label="AMP On"]')).toContainText('Clean');
+  await expect(switches.getByRole('group', { name: 'AMP' })).toContainText('Brit 50');
+  const nr = chain.locator('[aria-label="NR On"]');
+  await nr.click();
+  await expect(nr).toHaveAttribute('aria-pressed', 'true');
+  const dial = page.getByRole('slider', { name: 'Threshold' });
+  await expect(dial).toBeInViewport();
+  const box = (await dial.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 44, { steps: 5 });
+  await page.mouse.up();
+  await expect(dial).toHaveAttribute('aria-valuenow', '20');
+  await page.getByRole('button', { name: 'Reset edits' }).click();
+  await expect(dial).toHaveAttribute('aria-valuenow', '0');
+  expect(changes).toEqual([]);
+});
+
 test('1.3.0 models can be exported offline and require explicit confirmation to audition', async ({ page }) => {
   const changes: number[][] = [];
   await wireMidi(
@@ -132,6 +184,7 @@ test('1.3.0 models can be exported offline and require explicit confirmation to 
   await expect(fx.getByRole('status')).toBeVisible();
   await expect.poll(() => changes.length).toBe(3);
   expect(changes[2]).toEqual([176, 56, 127]);
+  await expect(page.locator('.qme-blocks').getByRole('group', { name: 'RVB' })).toContainText('Haze');
 });
 
 test('a failed version read keeps the library available and blocks live effects', async ({ page }) => {

@@ -28,6 +28,8 @@
 .qme :is(input, select, button):disabled { opacity: .56; }
 .qme-blocks { grid-template-columns: repeat(5, 1fr); }
 .qme-switch { text-align: center; border-radius: 7px; background: var(--ws-recess); padding: 10px; }
+.qme-block-name { display: block; color: var(--ws-ink-2); font: 500 .86rem/1.2 var(--font); overflow-wrap: anywhere; }
+.qme-switch .qme-block-name { margin-top: 4px; }
 .qme-switch div { display: flex; gap: 4px; margin-top: 8px; }
 .qme-switch button { flex: 1; }
 .qme-tools { grid-column: 1 / -1; grid-template-columns: 1fr 1fr 2fr; align-items: center; }
@@ -170,16 +172,27 @@
 .qme-saved small { font-size: .78rem; color: var(--ws-ink-2); }
 .qme .qme-load:enabled { background: #ffbb48; color: #232018; }
 .qme-chain { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); margin: 18px 0 10px; gap: 5px; }
-.qme-chain button { display: grid; justify-items:center; padding: 10px 0; gap: 4px; background: var(--ws-recess); font-size: .8rem; }
-.qme-chain button span { display: flex; padding-bottom: 4px; }
-.qme-chain button:not(.enabled) span { filter: grayscale(1); opacity: .48; }
+.qme-chain button {
+  display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; padding: 9px 2px;
+  gap: 4px; background: var(--ws-recess); font-size: .8rem;
+}
+.qme-block-icon { display: flex; }
+.qme-chain button:not(.enabled) .qme-block-icon { filter: grayscale(1); opacity: .48; }
+.qme-chain .qme-block-name { font-size: .78rem; min-height: 2.4em; text-wrap: balance; }
 .qme-chain button.enabled { background: #242932; color: #fff; }
+.qme-chain button[aria-pressed="true"] { color: var(--ws-amber); background: color-mix(in srgb, var(--ws-amber) 10%, var(--ws-recess)); }
+.qme-chain .enabled .qme-block-name { color: inherit; }
+.qme-chain button[aria-pressed="true"] .qme-block-name { color: inherit; font-weight: 700; }
 .qme-chain button.enabled::after { background: var(--ws-green); box-shadow: 0 0 6px var(--ws-green); }
 .qme-chain button::after { content: ''; height: 5px; width: 5px; background: var(--ws-led-off); border-radius: 50%; }
 .qme-detail { font-size: .84rem; color: var(--ws-ink-2); padding-top: 5px; }
-.qme-detail code { color: inherit; }
-@media (max-width: 1060px) {
+.qme-editor { scroll-margin: 80px 0 18px; }
+.qme-detail b { font: 700 1rem var(--font); color: var(--ws-amber); margin-right: 10px; overflow-wrap: anywhere; }
+@media (max-width: 1280px) {
   .qme-chain { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .qme-chain .qme-block-name { min-height: auto; }
+}
+@media (max-width: 1060px) {
   .qme-tools { grid-template-columns: 1.4fr 1fr; }
   .qme-tools form { grid-column: 1 / -1; }
   .qme-levels { grid-template-columns: repeat(2,minmax(0,1fr)); }

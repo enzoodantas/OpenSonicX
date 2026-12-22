@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { qmeEffect, qmeLabel, QME100_SLOTS, QME100_SWITCHES, QME100_LEVELS, qme100Message, toHex, type MidiPort, type Qme100Command } from '@pocket-master/core';
 import { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { QmeLibrary, StoredChain } from './QmeLibrary';
-import type { QmeCatalog } from '@/lib/qmeCatalog';
+import { initialQmeCatalog, qmeModel } from '@/lib/qmeCatalog';
 import { QmeGlobals } from './QmeGlobals';
 import { QmeFirmware } from './QmeFirmware';
 import { QmeEffects } from './QmeEffects';
@@ -17,9 +17,10 @@ type Level = keyof typeof QME100_LEVELS;
 const switches = Object.keys(QME100_SWITCHES) as Switch[];
 const levels = Object.keys(QME100_LEVELS) as Level[];
 
-export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?: QmeCatalog | null }) {
+export function Qme100Panel({ port }: { port: MidiPort }) {
   const { t } = useI18n();
   const library = useQmeLibrary(port);
+  const [catalog, setCatalog] = useState(initialQmeCatalog);
   const [channel, setChannel] = useState(0);
   const { live } = library;
   const [preview, setSlot] = useState<number | null>(null);
@@ -30,6 +31,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
   const [pending, setPending] = useState<number | null>(null);
   const [sent, setSent] = useState('—');
   const current = library.presets[slot];
+  const active = live.slot === null ? undefined : library.presets[live.slot];
   const [error, setError] = useState(false);
   const [loaded, setLoaded] = useState<number | null>(null);
 
@@ -101,20 +103,19 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
 
   function toggle(control: Switch) {
     const name = control === 'tuner' ? t('action.tuner') : control;
+    const block = active?.chain.find((b) => b.id === control);
+    const audition = live.audition?.block === control ? live.audition : null;
+    const model = audition ? qmeEffect(control, audition.code) : block && qmeModel(catalog, block);
+    const enabled = live.switches[control] ?? live.sent[control] ?? (audition ? true : block?.enabled);
     return (
       <div key={control} className="qme-switch" role="group" aria-label={name}>
         <strong>{name}</strong>
+        {control !== 'tuner' && <span className="qme-block-name">{model?.name ?? '—'}</span>}
         <div>
           {[false, true].map((on) => {
             const action = t(on ? 'block.on' : 'block.off');
             return (
-              <button
-                key={action}
-                type="button"
-                aria-label={`${name} ${action}`}
-                aria-pressed={(live.switches[control] ?? live.sent[control]) === on}
-                onClick={() => send({ type: 'switch', control, on }, `${name} ${action}`)}
-              >
+              <button key={action} type="button" aria-label={`${name} ${action}`} aria-pressed={enabled === on} onClick={() => send({ type: 'switch', control, on }, `${name} ${action}`)}>
                 {action}
               </button>
             );
@@ -151,7 +152,15 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
         </header>
         <QmeFirmware version={library.firmware} presets={library.presets} />
         {current && (
-          <StoredChain library={library} switches={live.slot === slot ? live.switches : undefined} bundled={catalog} preset={current} canLoad={!library.reading} load={() => setPending(slot)} />
+          <StoredChain
+            library={library}
+            switches={live.slot === slot ? live.switches : undefined}
+            catalog={catalog}
+            onCatalog={setCatalog}
+            preset={current}
+            canLoad={!library.reading}
+            load={() => setPending(slot)}
+          />
         )}
         {current && (
           <QmeEffects
@@ -210,7 +219,10 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
             <ValueControl label="BPM" min={40} max={250} apply={(bpm) => send({ type: 'tempo', bpm }, `${bpm} BPM`)} />
           </section>
           <section className="qme-wide">
-            <h2>{t('qme.effects')}</h2>
+            <h2>
+              {t('qme.effects')}
+              {active && ` · ${qmeLabel(active.slot)} ${active.name}`}
+            </h2>
             <div className="qme-blocks">{switches.filter((name) => name !== 'tuner').map(toggle)}</div>
           </section>
           <section className="qme-wide">

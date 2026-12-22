@@ -1,11 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { QME100_COUNT, qmeEffect, qmeLabel, qmePrst, type QmePreset, type QmeSwitch } from '@pocket-master/core';
+import { QME100_COUNT, qmeLabel, qmePrst, type QmePreset, type QmeSwitch } from '@pocket-master/core';
 import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
-import { readQmeCatalog, type QmeCatalog } from '@/lib/qmeCatalog';
+import { qmeModel, readQmeCatalog, type QmeCatalog } from '@/lib/qmeCatalog';
 import { QmeParameters } from './QmeParameters';
 import { ModuleIcon } from './ModuleIcon';
 
@@ -116,23 +116,25 @@ export function StoredChain({
   load,
   canLoad,
   switches,
-  bundled = null,
+  catalog,
+  onCatalog,
 }: {
   library: Library;
   switches?: Partial<Record<QmeSwitch, boolean>>;
-  bundled?: QmeCatalog | null;
+  catalog: QmeCatalog | null;
+  onCatalog: (catalog: QmeCatalog) => void;
   preset: QmePreset;
   load: () => void;
   canLoad: boolean;
 }) {
   const { t } = useI18n();
   const [block, setBlock] = useState('AMP');
-  const [catalog, setCatalog] = useState<QmeCatalog | null>(bundled);
   const [invalid, setInvalid] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
   async function openCatalog(file: File) {
     try {
-      setCatalog(await readQmeCatalog(file));
+      onCatalog(await readQmeCatalog(file));
       setInvalid(false);
     } catch {
       setInvalid(true);
@@ -140,7 +142,8 @@ export function StoredChain({
   }
   const selected = preset.chain.find((b) => b.id === block)!;
   const selectedEnabled = switches?.[selected.id] ?? selected.enabled;
-  const model = catalog?.get(`${selected.id}:${selected.algorithm}`) ?? qmeEffect(selected.id, selected.algorithm);
+  const model = qmeModel(catalog, selected);
+  const code = `0x${selected.algorithm.toString(16).padStart(8, '0').toUpperCase()}`;
   const label = qmeLabel(preset.slot);
   function saveFile() {
     const name = preset.name.replace(/[^\p{L}\p{N} _-]/gu, '_');
@@ -168,6 +171,7 @@ export function StoredChain({
         {preset.chain.map((b) => {
           const live = switches?.[b.id];
           const enabled = live ?? b.enabled;
+          const name = qmeModel(catalog, b)?.name;
           return (
             <button
               key={b.id}
@@ -176,47 +180,54 @@ export function StoredChain({
               className={enabled ? 'enabled' : ''}
               data-live={live !== undefined}
               aria-label={`${b.id} ${t(enabled ? 'block.on' : 'block.off')}`}
-              onClick={() => setBlock(b.id)}
+              aria-description={name}
+              onClick={() => {
+                setBlock(b.id);
+                requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'nearest' }));
+              }}
             >
-              <span style={{ color: colors[b.id] }}>
+              <span className="qme-block-icon" style={{ color: colors[b.id] }}>
                 <ModuleIcon blockKey={icons[b.id] ?? b.id.toLowerCase()} size={35} />
               </span>
               {b.id}
+              <span className="qme-block-name">{name ?? '—'}</span>
             </button>
           );
         })}
       </div>
-      <div className="qme-row qme-detail">
-        <b>
-          {switches?.[selected.id] !== undefined && `${t('qme.live')} · `}
-          {selected.id} · {t(selectedEnabled ? 'block.on' : 'block.off')}
-        </b>
-        <code>
-          {model?.name ?? t('qme.algorithm')} · 0x{selected.algorithm.toString(16).padStart(8, '0').toUpperCase()}
-        </code>
-        <input
-          hidden
-          ref={picker}
-          type="file"
-          accept=".xml"
-          aria-label="algorithm.xml"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void openCatalog(file);
-            e.target.value = '';
-          }}
-        />
-        <button type="button" title={t('qme.catalogHelp')} onClick={() => picker.current?.click()}>
-          {t('qme.catalog')}
-          {catalog && ` · ${catalog.size}`}
-        </button>
+      <div className="qme-editor" ref={editor}>
+        <div className="qme-row qme-detail">
+          <div>
+            <b title={code}>
+              {selected.id} · {model?.name ?? `${t('qme.algorithm')} ${code}`}
+            </b>
+            <span>
+              {switches?.[selected.id] !== undefined && `${t('qme.live')} · `}
+              {t(selectedEnabled ? 'block.on' : 'block.off')}
+            </span>
+          </div>
+          <input
+            hidden
+            ref={picker}
+            type="file"
+            accept=".xml"
+            aria-label="algorithm.xml"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void openCatalog(file);
+              e.target.value = '';
+            }}
+          />
+          <button type="button" className={catalog ? undefined : 'qme-load'} title={t('qme.catalog')} onClick={() => picker.current?.click()}>
+            {catalog ? t('qme.models', { n: catalog.size }) : t('qme.catalog')}
+          </button>
+        </div>
+        {invalid && <p role="alert">{t('qme.catalogError')}</p>}
+        {!catalog && <p>{t('qme.catalogHelp')}</p>}
+        {catalog && !model && <p>{t('qme.unknownModel')}</p>}
+        {model && !model.controls.length && <p>{t('block.noParams')}</p>}
+        {model?.controls.length || library.drafts.has(preset) ? <QmeParameters key={preset.slot} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} /> : null}
       </div>
-      {invalid && <p role="alert">{t('qme.catalogError')}</p>}
-      {model?.controls.length || library.drafts.has(preset) ? (
-        <QmeParameters key={preset.slot} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} />
-      ) : (
-        <p>{catalog ? t('block.noParams') : t('qme.catalogHelp')}</p>
-      )}
     </section>
   );
 }

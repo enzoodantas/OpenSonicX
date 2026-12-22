@@ -25,7 +25,7 @@ const result = await build({
     'process.env.NEXT_PUBLIC_CONVERT_WORKER_SRC': JSON.stringify(`data:text/javascript;base64,${Buffer.from(worker.outputFiles[0]!.contents).toString('base64')}`),
     'process.env.NODE_ENV': '"production"',
     'process.env': '{}',
-    __QME_CATALOG__: JSON.stringify(process.env.QME_CATALOG ? readFileSync(process.env.QME_CATALOG, 'utf8') : ''),
+    'process.env.NEXT_PUBLIC_QME100_CATALOG': JSON.stringify(process.env.QME_CATALOG ? readFileSync(process.env.QME_CATALOG, 'utf8') : ''),
   },
   bundle: true,
   minify: true,

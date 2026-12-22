@@ -10,11 +10,6 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { isQme100Port, pedalOfPort, type MidiPort } from '@pocket-master/core';
 import { findPedal, openMidi, webMidiPort } from '@/lib/midi';
 
-import { parseQmeCatalog } from '@/lib/qmeCatalog';
-
-declare const __QME_CATALOG__: string;
-const bundled = __QME_CATALOG__ ? parseQmeCatalog(__QME_CATALOG__) : null;
-
 const supported = (p: MIDIPort) => p.state === 'connected' && (isQme100Port(p.name) || pedalOfPort(p.name) === 'matribox');
 
 function App() {
@@ -89,7 +84,7 @@ function App() {
       {port?.pro ? (
         <MatriboxEditor port={port.midi} />
       ) : port ? (
-        <Qme100Panel port={port.midi} catalog={bundled} />
+        <Qme100Panel port={port.midi} />
       ) : (
         <main className="qme qme-offline">
           <div>

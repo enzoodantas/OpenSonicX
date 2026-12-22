@@ -17,6 +17,7 @@ const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 type LiveState = {
   slot: number | null;
+  audition?: { block: string; code: number };
   switches: Partial<Record<QmeSwitch, boolean>>;
   sent: Partial<Record<QmeSwitch, boolean>>;
   last: Exclude<QmeActivity, { type: 'preset' | 'expression' }> | null;
@@ -158,7 +159,7 @@ export function useQmeLibrary(port: MidiPort) {
     const link = reader.current;
     if (!link || job.current || reading) throw new Error('QME-100 unavailable');
     await link.audition(firmware, slot, block, code, channel);
-    activity({ type: 'preset', slot });
+    setLive({ ...initial, slot, audition: { block, code } });
   }
 
   async function globals(edit?: { original: QmeGlobals; draft: QmeGlobals }) {
@@ -170,7 +171,10 @@ export function useQmeLibrary(port: MidiPort) {
   async function previewParameters(preset: QmePreset) {
     const link = reader.current;
     if (!link || job.current || reading) throw Error('QME-100 unavailable');
-    return link.previewParameters(preset);
+    const send = await link.previewParameters(preset);
+    // Starting live edits reloads the stored preset, including the original models.
+    setLive((prev) => (prev.slot === preset.slot ? { ...initial, slot: preset.slot } : prev));
+    return send;
   }
   async function saveParameters(preset: QmePreset, changes: QmeParameterChange[]) {
     const link = reader.current;

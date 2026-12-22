@@ -1,9 +1,30 @@
 // QME-100 algorithm.xml layout per matribox-ii-mcp-server (MIT, see THIRD_PARTY_NOTICES.md).
 // Read control metadata. The manufacturer catalog stays in the browser.
-import { QME100_BLOCKS } from '@pocket-master/core';
+import { QME100_BLOCKS, qmeEffect, type QmePreset } from '@pocket-master/core';
 
 export type Parameter = { range?: { min: number; max: number; step: number }; id: number; name: string; suffix: string; menu: Map<number, string> };
 export type QmeCatalog = Map<string, { name: string; controls: Parameter[] }>;
+const storageKey = 'qme100.algorithm.xml';
+
+export function qmeModel(catalog: QmeCatalog | null, block: QmePreset['chain'][number]) {
+  return catalog?.get(`${block.id}:${block.algorithm}`) ?? qmeEffect(block.id, block.algorithm);
+}
+
+export function initialQmeCatalog() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) return parseQmeCatalog(saved);
+  } catch {
+    // Corrupt storage or a private browsing policy must not prevent editing.
+  }
+  const xml = process.env.NEXT_PUBLIC_QME100_CATALOG;
+  try {
+    return xml ? parseQmeCatalog(xml) : null;
+  } catch {
+    return null;
+  }
+}
 
 function numberAttribute(element: Element, key: string) {
   const text = element.getAttribute(key)?.trim();
@@ -12,7 +33,14 @@ function numberAttribute(element: Element, key: string) {
 
 export async function readQmeCatalog(file: File): Promise<QmeCatalog> {
   if (file.size > 8 * 1024 * 1024) throw new Error('Oversize catalog');
-  return parseQmeCatalog(await file.text());
+  const xml = await file.text();
+  const catalog = parseQmeCatalog(xml);
+  try {
+    localStorage.setItem(storageKey, xml);
+  } catch {
+    // Keep the validated catalog in memory even if storage is full.
+  }
+  return catalog;
 }
 
 export function parseQmeCatalog(xml: string): QmeCatalog {
