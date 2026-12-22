@@ -28,7 +28,7 @@ Open **`dist/Matribox-II.html`** in Chrome and click **Conectar MIDI**. For the 
 
 Once all 198 slots are loaded, select your `Matribox-II-198.json` backup to check its contents against the pedal. Keep separate copies of IRs and NAM captures.
 
-**The simulation does not install firmware.** The QME-100 bootloader exchange still needs hardware validation. See the [Linux checks and replay notes](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação). To simulate on the command line, run `node qme100-linux/firmware.mts /path/to/QME-100_FW_USB_V1.3.0.bin`.
+**The simulation does not install firmware.** On a physical QME-100 we verified entry into bootloader V1.0.0 and return to firmware 1.2.1 without writing any firmware. The simulator now uses the reported 180-byte payload size, giving 30,264 data packets for 1.3.0. Writing and recovery after an interrupted transfer remain unverified. See the [Linux checks and replay notes](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação). To simulate on the command line, run `node qme100-linux/firmware.mts /path/to/QME-100_FW_USB_V1.3.0.bin`.
 
 ### Firmware 1.3.0 effects
 

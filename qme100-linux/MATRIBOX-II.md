@@ -75,6 +75,22 @@ Na conexão e a cada leitura completa, o editor solicita o registro `0x1006` por
 
 Em 22/12/2026, um teste no Chrome permitiu somente a consulta de versão e as 198 leituras de presets. As 199 mensagens foram suficientes para confirmar a versão e comparar o backup. O teste de 1.3.0 conectado usa uma porta MIDI simulada.
 
+### Teste físico do bootloader no Linux
+
+Em 22/12/2026, uma sessão de diagnóstico separada do editor confirmou o ciclo de entrada, consulta de identidade e retorno em uma QME-100. A porta MIDI manteve o nome **Matribox II MIDI 1**. O identificador USB mudou nos dois reinícios.
+
+| Etapa | USB | Resposta observada |
+| --- | --- | --- |
+| Aplicação antes do teste | `84ef:0280` | Firmware 1.2.1 e leitura de 198 presets |
+| Modo de atualização | `84ef:0281` | QME-100, bootloader V1.0.0, pacote de 180 bytes |
+| Aplicação após o retorno | `84ef:0280` | Firmware 1.2.1 e leitura de 198 presets |
+
+A consulta de identidade `F0 7E 48 01 F7` ficou sem resposta em modo normal. No bootloader, retornou 39 bytes. As posições 36 e 37, contadas a partir de zero, contêm `0B 04`. Juntas formam `0xB4`, ou 180 bytes de dados originais por pacote. A versão V1.0.0 identifica o carregador e independe da versão do firmware de áudio.
+
+O teste voltou ao modo normal sem selecionar seção nem enviar cabeçalho ou pacote de firmware. Antes e depois, os nomes, a ordem dos blocos e seus parâmetros nos 198 presets coincidiram com o backup. Algumas varreduras precisaram repetir uma leitura. Esse teste não verifica restauração de IRs, capturas NAM ou recuperação após falha de gravação.
+
+O editor consulta a identidade do bootloader somente se a consulta da versão do aplicativo falhar. Ao receber uma mensagem com o prefixo do bootloader, suspende a leitura de presets e os controles MIDI, inclusive em caso de resposta truncada. Os testes do navegador reproduzem a resposta de identificação observada, sem reiniciar a unidade. Durante uma atualização, mantenha aberto apenas o atualizador usado na operação.
+
 ### Arquivo aceito
 
 O verificador aceita apenas o arquivo original `QME-100_FW_USB_V1.3.0.bin` de 5.447.156 bytes. A referência SHA-256 é calculada sobre a cópia obtida da Sonicake, sem assinatura digital verificada pelo projeto.
@@ -85,12 +101,12 @@ da4c40a48673c5c4e6ec37717f9cb78d0dc7c461eb5c47757d0a5f89398e5561
 
 O arquivo HTFW começa com um cabeçalho de 56 bytes e quatro entradas de 16 bytes. Os deslocamentos partem do byte 120. O CRC-16/MODBUS do arquivo cobre os bytes a partir da posição 6 e vale `3767`. Cada seção tem CRC próprio. A imagem contém um banco de presets e exige cuidado com os dados de usuário.
 
-| Seção | ID | Bytes | CRC-16 | Pacotes de 128 bytes |
+| Seção | ID | Bytes | CRC-16 | Pacotes de 180 bytes |
 | --- | --- | ---: | --- | ---: |
-| MCU | 0 | 3.264.516 | B267 | 25.505 |
-| IR | 1 | 258.048 | 1219 | 2.016 |
-| Presets | 2 | 131.072 | 3517 | 1.024 |
-| DSP | 16 | 1.793.400 | ED1F | 14.011 |
+| MCU | 0 | 3.264.516 | B267 | 18.137 |
+| IR | 1 | 258.048 | 1219 | 1.434 |
+| Presets | 2 | 131.072 | 3517 | 729 |
+| DSP | 16 | 1.793.400 | ED1F | 9.964 |
 
 ### Diagnóstico sem USB
 
@@ -102,7 +118,7 @@ node qme100-linux/firmware.mts "$FW"
 QME_FIRMWARE="$FW" node --test packages/core/test/qme100*.test.ts
 ```
 
-O simulador em `packages/core/src/qme100-bootloader.ts` processa quatro seções em ordem. Um receptor em memória confere cabeçalho, sequência, preenchimento, soma e cada byte reconstruído. Os 42.556 pacotes são o resultado de **128 bytes escolhidos para o teste**. O tamanho real depende da resposta do carregador. O modelo foi elaborado a partir do formato da QME-100 e do fluxo do editor oficial. Usamos o [protocolo da Pro](https://github.com/zxmarcos/matribox-studio/blob/main/matribox/usb/qmeupdate.py) para comparação. A Pro usa outro contêiner e outra sequência de versão.
+O simulador em `packages/core/src/qme100-bootloader.ts` processa quatro seções em ordem. Um receptor em memória confere cabeçalho, sequência, preenchimento, soma e cada byte reconstruído. A simulação da versão 1.3.0 gera **30.264 pacotes de dados**, usando os 180 bytes informados pelo bootloader V1.0.0. A comparação com uma captura usa o tamanho informado na própria captura. O modelo foi elaborado a partir do formato da QME-100 e do fluxo do editor oficial. Usamos o [protocolo da Pro](https://github.com/zxmarcos/matribox-studio/blob/main/matribox/usb/qmeupdate.py) para comparação. A Pro usa outro contêiner e outra sequência de versão.
 
 Se já existir uma captura de uma atualização oficial autorizada da QME-100, o segundo argumento permite compará-la sem conectar a pedaleira.
 
@@ -114,7 +130,7 @@ O formato esperado é uma sequência binária contínua de mensagens SysEx compl
 
 ### O que falta validar no hardware
 
-A identificação do carregador, o tamanho dos pacotes, as confirmações de seção, o tratamento de erro e o reinício ainda precisam de evidência em uma QME-100. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
+Falta confirmar a seleção de seção, os cabeçalhos, as respostas de aceitação ou recusa de cada pacote e a conclusão de uma transferência oficial na QME-100. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
 
 ## Atualização da pedaleira
 

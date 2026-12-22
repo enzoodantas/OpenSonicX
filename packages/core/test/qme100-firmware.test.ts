@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc16Modbus } from '../src/clo/codec.ts';
 import { QME130_SIZE, verifyQmeBackup, verifyQmeFirmware } from '../src/qme100-firmware.ts';
-import { compareQmeTrace, qmeBootIdentity, qmeUpdateSequence, simulateQmeUpdate } from '../src/qme100-bootloader.ts';
+import { compareQmeTrace, QME100_BOOT_PROFILE, qmeBootIdentity, qmeUpdateSequence, simulateQmeUpdate } from '../src/qme100-bootloader.ts';
 import { QME100_COUNT, parseQmePreset, qmeLabel, qmePrst } from '../src/qme100-preset.ts';
 
 const frame = (...body: number[]) => Uint8Array.of(240, 126, 72, ...body, 247);
@@ -17,6 +17,15 @@ function transfer(length = 3) {
   const bytes = Uint8Array.of(0xab, 0x12, 0xfe, ...Array(Math.max(0, length - 3)).fill(0));
   return qmeUpdateSequence(bytes, [{ id: 0, label: 'MCU', size: length, address: 0, crc: 0, offset: 0 }]);
 }
+
+test('USB 84ef:0281 identifies the QME-100 bootloader and its actual packet size', () => {
+  // Only the generic 39-byte identity, no unit ID or presets.
+  const reply = Buffer.from('f07e4801514d452d31303000000000000000000056312e302e30000000000000000000000b04f7', 'hex');
+  assert.deepEqual(qmeBootIdentity(reply), QME100_BOOT_PROFILE);
+  assert.throws(() => qmeBootIdentity(reply.subarray(0, -1)));
+  reply[36] = 16;
+  assert.throws(() => qmeBootIdentity(reply));
+});
 
 test('QME-100 simulation checks identity, packet numbers, final padding, checksum and section boundaries', () => {
   assert.throws(() => qmeBootIdentity(hello(2, 'QME-200')));
@@ -146,9 +155,10 @@ test('opt-in official QME-100 file completes all four sections', { skip: !proces
   const result = await simulateQmeUpdate(input);
   assert.deepEqual(
     result.sections.map((s) => s.packets),
-    [25505, 2016, 1024, 14011],
+    [18137, 1434, 729, 9964],
   );
-  assert.equal(result.packets, 42556);
+  assert.equal(result.packetSize, 180);
+  assert.equal(result.packets, 30264);
   const other = await simulateQmeUpdate(input, undefined, 185);
   assert.equal(
     other.packets,

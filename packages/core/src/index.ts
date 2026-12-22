@@ -74,4 +74,4 @@ export * from './tone/matribox.ts';
 export * from './tone/convert.ts';
 export * from './qme100-effects.ts';
 export * from './qme100-firmware.ts';
-export { simulateQmeUpdate, type QmeSimulation } from './qme100-bootloader.ts';
+export { qmeBootIdentity, QME100_BOOT_PROFILE, simulateQmeUpdate, type QmeSimulation } from './qme100-bootloader.ts';

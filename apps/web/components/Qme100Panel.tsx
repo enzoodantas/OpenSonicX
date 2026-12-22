@@ -28,8 +28,22 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
   const [states, setStates] = useState<Partial<Record<Switch, boolean>>>({});
   const [loaded, setLoaded] = useState<number | null>(null);
 
+  const boot = library.bootloader;
+  if (boot)
+    return (
+      <main className="qme qme-offline">
+        <section className="qme-boot" role="status">
+          <small>SONICAKE · MATRIBOX II</small>
+          <h1>{t('qme.bootMode')}</h1>
+          <p>{boot === 'unknown' ? t('qme.bootUnknown') : `${boot.model} · Bootloader ${boot.version} · ${boot.packetSize} B`}</p>
+          <p>{t('qme.bootHelp')}</p>
+        </section>
+      </main>
+    );
+
+  const applicationReady = !!library.firmware || library.presets.length > 0;
   function send(command: Qme100Command, label: string) {
-    if (!channel) return;
+    if (!channel || !applicationReady || library.reading) return;
     try {
       const bytes = qme100Message(channel, command);
       port.send(bytes);
@@ -142,7 +156,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
           </div>
         </div>
         {error && <p role="alert">{t('qme.error')}</p>}
-        <fieldset key={channel} disabled={!channel || library.reading} className="qme-grid">
+        <fieldset key={channel} disabled={!applicationReady || !channel || library.reading} className="qme-grid">
           <section className="qme-tools">
             {toggle('tuner')}
             <button type="button" onClick={() => send({ type: 'tap' }, t('mb.tap'))}>

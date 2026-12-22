@@ -1,11 +1,15 @@
 /**
  * Experimental QME-100 transfer model. No port access. Only the loopback
- * simulator below is exposed by the editor. The identity, ACK format and
- * end-of-update exchange still need confirmation with a physical bootloader.
+ * simulator and read-only identity parser are exposed by the editor.
+ * Identity and return without a transfer were verified on a real QME-100.
+ * Flash commands, ACKs and recovery after interruption remain unverified.
  * See THIRD_PARTY_NOTICES.md for the related Matribox Studio Pro protocol.
  */
 import { collapse, expand } from './frame.ts';
 import { verifyQmeFirmware, type QmeSection } from './qme100-firmware.ts';
+
+// Identity captured on USB 84ef:0281. The application (84ef:0280) uses the same MIDI port name.
+export const QME100_BOOT_PROFILE = { model: 'QME-100', version: 'V1.0.0', packetSize: 180 } as const;
 
 const message = (...data: number[]) => Uint8Array.of(0xf0, 0x7e, 0x48, ...data, 0xf7);
 const ack = message(3, 127);
@@ -81,7 +85,7 @@ export type QmeSimulation = {
 
 /** Independent receiver. Decode each frame, compare it against the input,
  * including the final short packet, then acknowledge it entirely in memory. */
-export async function simulateQmeUpdate(input: Uint8Array, progress?: (done: number, total: number) => void, packetSize = 128): Promise<QmeSimulation> {
+export async function simulateQmeUpdate(input: Uint8Array, progress?: (done: number, total: number) => void, packetSize: number = QME100_BOOT_PROFILE.packetSize): Promise<QmeSimulation> {
   if (!Number.isInteger(packetSize) || packetSize < 1 || packetSize > 255) throw new RangeError('Invalid mock packet size');
   const { bytes, sections, sha256 } = await verifyQmeFirmware(input);
   const sequence = qmeUpdateSequence(bytes, sections);
@@ -94,7 +98,8 @@ export async function simulateQmeUpdate(input: Uint8Array, progress?: (done: num
     if (!equal(receive(command), Uint8Array.from(data))) throw new Error('Invalid simulated command');
   }
   expect(1);
-  const identity = new TextEncoder().encode('QME-100'.padEnd(16, '\0') + 'SIM'.padEnd(16, '\0'));
+  const { model, version } = QME100_BOOT_PROFILE;
+  const identity = new TextEncoder().encode(model.padEnd(16, '\0') + version.padEnd(16, '\0'));
   step = sequence.next(message(1, ...identity, packetSize >> 4, packetSize & 15));
   const plan = sections.map((section) => ({ ...section, packets: Math.ceil(section.size / packetSize) }));
   const total = plan.reduce((n, s) => n + s.packets, 0);

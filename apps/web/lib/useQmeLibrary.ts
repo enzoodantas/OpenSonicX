@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QME100_COUNT, qmeReader, toHex, type MidiPort, type QmePreset } from '@pocket-master/core';
+import { QME100_COUNT, qmeBootIdentity, qmeReader, toHex, type MidiPort, type QmePreset } from '@pocket-master/core';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 export function useQmeLibrary(port: MidiPort) {
   const [presets, setPresets] = useState<QmePreset[]>([]);
   const [firmware, setFirmware] = useState<string | null | undefined>(undefined);
+  const [bootloader, setBootloader] = useState<ReturnType<typeof qmeBootIdentity> | 'unknown' | null>(null);
   const [received, setReceived] = useState('—');
   const [failed, setFailed] = useState<number | null>(null);
   const [reading, setReading] = useState(true);
@@ -27,6 +28,20 @@ export function useQmeLibrary(port: MidiPort) {
         setFirmware(undefined);
         const version = await link.version().catch(() => null);
         if (job.current !== task) return;
+        // Normal reads should never include a bootloader probe. Only check
+        // after a failed application query and stop on any bootloader reply.
+        if (version === null && !task.signal.aborted) {
+          const frame = await link.bootIdentityFrame().catch(() => null);
+          if (job.current !== task) return;
+          if (frame) {
+            try {
+              setBootloader(qmeBootIdentity(frame));
+            } catch {
+              setBootloader('unknown');
+            }
+            return;
+          }
+        }
         setFirmware(version);
       }
       for (; slot < QME100_COUNT && !task.signal.aborted; slot++) {
@@ -54,6 +69,7 @@ export function useQmeLibrary(port: MidiPort) {
   }, []);
 
   useEffect(() => {
+    setBootloader(null);
     setReceived('—');
     setFirmware(undefined);
     setReading(true);
@@ -77,5 +93,5 @@ export function useQmeLibrary(port: MidiPort) {
     await link.audition(firmware, slot, block, code, channel);
   }
 
-  return { audition, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  return { audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
 }

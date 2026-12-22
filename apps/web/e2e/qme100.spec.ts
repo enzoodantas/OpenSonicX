@@ -3,6 +3,7 @@ import { collapse, expand } from '../../../packages/core/src/frame.ts';
 import { wireMidi } from './fixtures.ts';
 
 const port = 'Matribox II MIDI 1';
+const bootQuery = [240, 126, 72, 1, 247];
 
 function versionPages(minor: number, patch: number) {
   const data = new Uint8Array(814);
@@ -142,6 +143,7 @@ test('a failed version read keeps the library available and blocks live effects'
           const frames = versionPages(3, 0);
           return [frames[0]!, frames[0]!];
         }
+        if (bytes.length === bootQuery.length && bootQuery.every((b, i) => bytes[i] === b)) return [];
         if (bytes[8] === 17 && bytes.length === 46) return savedSlot(collapse(bytes.subarray(13, -1))[6]!);
         writes.push([...bytes]);
         return [];
@@ -159,3 +161,27 @@ test('a failed version read keeps the library available and blocks live effects'
   await expect(page.locator('.qme-fx').getByText(/Export copy/)).toBeEnabled();
   expect(writes).toEqual([]);
 });
+
+for (const malformed of [false, true]) {
+  test(`QME-100 update mode suspends reads and MIDI controls with a ${malformed ? 'truncated' : 'valid'} identity`, async ({ page }) => {
+    const requests: number[][] = [];
+    const reply = Buffer.from('f07e4801514d452d31303000000000000000000056312e302e30000000000000000000000b04f7', 'hex');
+    await wireMidi(
+      page,
+      {
+        [port]: async (bytes) => {
+          requests.push([...bytes]);
+          if (bytes.length === bootQuery.length && bootQuery.every((b, i) => bytes[i] === b)) return [malformed ? Uint8Array.of(240, 126, 72, 1, 247) : Uint8Array.from(reply)];
+          return [];
+        },
+      },
+      { plugged: [port], denials: 0 },
+    );
+    await page.goto('/');
+    await expect(page.locator('.qme-boot')).toContainText(malformed ? 'Unrecognized bootloader reply' : 'QME-100 · Bootloader V1.0.0 · 180 B');
+    await expect(page.locator('.qme-library, .qme-grid, .qme-heading select')).toHaveCount(0);
+    expect(requests).toEqual([[240, 33, 37, 126, 71, 80, 45, 50, 17, 4, 0, 0, 0, 0, 6, 1, 0, 0, 0, 0, 0, 247], bootQuery]);
+    await page.evaluate((name) => window.__midi.unplug(name), port);
+    await expect(page.locator('.qme-boot')).toHaveCount(0);
+  });
+}

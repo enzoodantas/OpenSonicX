@@ -30,7 +30,7 @@ Depois de ler as 198 posições, abra `Matribox-II-198.json` no mesmo painel par
 
 ![Conferência do firmware 1.3.0 e dos 198 presets em uma Matribox II 1.2.1](docs/media/qme100-firmware.png)
 
-**A simulação não instala o firmware.** O protocolo do carregador de inicialização ainda precisa ser validado na QME-100. Veja os [testes, limites e comandos para o terminal](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
+**A simulação não instala o firmware.** Em uma QME-100 física, confirmamos a entrada no bootloader V1.0.0 e a volta ao firmware 1.2.1 sem gravar dados. O bootloader informou 180 bytes por pacote. A simulação usa esse valor e prepara 30.264 pacotes para a versão 1.3.0. A gravação e a recuperação após falha continuam sem validação. Veja os [testes, limites e comandos para o terminal](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
 
 ### Efeitos do firmware 1.3.0
 

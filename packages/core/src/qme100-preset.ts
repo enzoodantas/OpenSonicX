@@ -146,6 +146,13 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
       detected = await exchange(qmeVersionRequest(), qmeVersionPages());
       return detected;
     },
+    // The bootloader keeps the same MIDI name. This is the only bootloader
+    // request the editor can issue. It neither restarts nor starts a transfer.
+    async bootIdentityFrame() {
+      detected = null;
+      const query = Uint8Array.of(0xf0, 0x7e, 0x48, 1, 0xf7);
+      return exchange(query, (frame) => (query.subarray(0, 3).every((b, i) => frame[i] === b) ? frame : null));
+    },
     async read(slot: number): Promise<QmePreset> {
       return exchange(qmeReadRequest(slot), qmePages(slot));
     },
