@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QME100_COUNT, qmeBootIdentity, qmeReader, collapse, toHex, type MidiPort, type QmePreset, type QmeActivity, type QmeSwitch } from '@pocket-master/core';
+import { QME100_COUNT, qmeBootIdentity, qmeReader, collapse, toHex, type MidiPort, type QmeGlobals, type QmePreset, type QmeActivity, type QmeSwitch } from '@pocket-master/core';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -138,6 +138,12 @@ export function useQmeLibrary(port: MidiPort) {
     activity({ type: 'preset', slot });
   }
 
+  async function globals(edit?: { original: QmeGlobals; draft: QmeGlobals }) {
+    const link = reader.current;
+    if (!link || job.current || reading) throw new Error('QME-100 unavailable');
+    return edit ? link.applyGlobals(edit.original, edit.draft) : link.globals();
+  }
+
   function clearSent() {
     setLive((prev) => ({ ...prev, sent: {} }));
   }
@@ -152,5 +158,5 @@ export function useQmeLibrary(port: MidiPort) {
         last: prev.last?.type === 'switch' && prev.last.control === event.control ? null : prev.last,
       }));
   }
-  return { live, clearSent, commandSent, audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  return { globals, live, clearSent, commandSent, audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
 }

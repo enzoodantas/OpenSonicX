@@ -3,6 +3,7 @@
  * phellipeandrade/matribox-ii-mcp-server (MIT, see THIRD_PARTY_NOTICES.md).
  * These are direct reads. Selecting a slot is a separate MIDI action.
  */
+import { parseQmeGlobals, qmeGlobalKeys, qmeGlobalRecord, type QmeGlobals } from './qme100-globals.ts';
 import { expand, collapse } from './frame.ts';
 import { QME100_BANKS, QME100_SLOTS, QME100_SWITCHES, qme100Message } from './qme100.ts';
 import { qmeTarget } from './qme100-effects.ts';
@@ -195,12 +196,31 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
     });
   }
 
-  // Only for live selection. Both replies must match before enabling the block.
+  // Both live selection and individual global settings use editor records.
   // Never retry a state change or send a save/upload record.
   function editorRecord(payload: number[]) {
     return Uint8Array.of(...PREFIX, 0x12, payload.length, 0, 0, 0, ...expand(payload), 0xf7);
   }
+  async function globals() {
+    if (detected !== '1.3.0') throw new Error('QME-100 firmware 1.3.0 required');
+    return exchange(qmeVersionRequest(), recordPages(814, parseQmeGlobals));
+  }
   return {
+    globals,
+    async applyGlobals(original: QmeGlobals, draft: QmeGlobals) {
+      const changes = qmeGlobalKeys.filter((key) => original[key] !== draft[key]).map((key) => ({ key, frame: editorRecord(qmeGlobalRecord(key, draft[key])) }));
+      let current = await globals();
+      for (const { key, frame } of changes) {
+        if (current[key] === draft[key]) continue;
+        if (closed || pending || current[key] !== original[key]) throw new Error('QME-100 settings changed');
+        port.send(frame);
+        // Some units suppress repeated echoes. Verify against the full table.
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        current = await globals();
+        if (current[key] !== draft[key]) throw new Error('QME-100 setting not confirmed');
+      }
+      return current;
+    },
     async version() {
       detected = null;
       detected = await exchange(

@@ -5,8 +5,8 @@ import { wireMidi } from './fixtures.ts';
 const port = 'Matribox II MIDI 1';
 const bootQuery = [240, 126, 72, 1, 247];
 
-function versionPages(minor: number, patch: number) {
-  const data = new Uint8Array(814);
+function versionPages(minor: number, patch: number, settings?: Uint8Array) {
+  const data = settings ?? new Uint8Array(814);
   data.set([7, 16, 76, 0, patch, minor, 1, 0]);
   return Array.from({ length: 5 }, (_, i) => {
     const start = i * 185;
@@ -276,4 +276,53 @@ test('3D pedal returns home after 15 seconds idle, excluding time held down', as
   await page.clock.fastForward(16000);
   await expect(body).toHaveAttribute('data-home', 'true');
   await expect(body).toHaveAttribute('style', /rotateX\(35deg\) rotateZ\(-10deg\)/);
+});
+
+test('global settings read back only edited fields and detect an external change', async ({ page }) => {
+  const data = new Uint8Array(814);
+  data.set([4, 16, 124, 0], 110);
+  const view = new DataView(data.buffer);
+  for (const id of [1, 8, 12, 16, 20, 28]) view.setFloat32(114 + id * 4, 100, true);
+  for (const id of [9, 13, 17, 21]) view.setFloat32(114 + id * 4, 0.71, true);
+  view.setFloat32(234, 50, true);
+  const changes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        const payload = collapse(bytes.subarray(13, -1));
+        if (bytes[8] === 17) return bytes.length === 22 ? versionPages(3, 0, data) : savedSlot(payload[6]!);
+        changes.push([...payload]);
+        if (payload[0] === 8 && payload[4] === 1) data.set(payload.slice(6), 10);
+        if (payload[0] === 5 && payload[4] === 30) data.set(payload.slice(8), 234);
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  await expect(page.locator('.qme-list button').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Global settings' }).click();
+  const form = page.locator('.qme-global-form');
+  const input = form.locator('#qme-global-inputLevel');
+  await expect(input).toHaveValue('0');
+  await input.fill('-2');
+  await form.locator('#qme-global-level').fill('49');
+  expect(changes).toEqual([]);
+  await form.getByRole('button', { name: 'Apply (2)' }).click();
+  await expect(form.getByRole('status')).toContainText('Confirmed by pedal');
+  expect(changes).toEqual([
+    [8, 16, 4, 0, 1, 0, 254, 255],
+    [5, 16, 8, 0, 30, 0, 0, 0, 0, 0, 68, 66],
+  ]);
+  await input.fill('3');
+  view.setInt16(10, 1, true);
+  await form.getByRole('button', { name: 'Apply (1)' }).click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  expect(changes).toHaveLength(2);
+  await form.getByRole('button', { name: 'Refresh' }).click();
+  await expect(input).toHaveValue('1');
+  await form.getByRole('button', { name: 'Close' }).click();
+  await expect(form).not.toBeVisible();
 });

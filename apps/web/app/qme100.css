@@ -267,3 +267,20 @@
 @keyframes qme-highlight {
   20% { box-shadow:0 0 0 1px currentColor; }
 }
+
+.qme .qme-global-open { margin-top: 12px; color: var(--ws-amber); }
+.qme .sheet:has(.qme-global-form) { width: min(740px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; background: var(--ws-panel); color: var(--ws-ink); }
+.qme form.qme-global-form { display: grid; align-items: stretch; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.qme .qme-global-form label { display: grid; margin: 0; gap: 5px; }
+.qme-global-form fieldset { border: 0; min-width: 0; padding: 0; }
+.qme-global-form h3 { font: 700 1rem var(--font-label-stack); color: var(--ws-amber); margin: 12px 0 8px; }
+.qme-global-fields, .qme-global-band { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
+.qme-global-band { grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 10px; }
+.qme-global-form :is(input, select) { width: 100%; }
+.qme-global-form label[data-changed="true"] :is(input,select) { border-color: var(--ws-amber); }
+.qme-global-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; position: sticky; bottom: 0; background: var(--ws-panel); padding: 10px 0; border-top: 1px solid var(--separator); }
+.qme-global-actions p { margin-right: auto; color: var(--ws-green); }
+@media (max-width: 650px) {
+  .qme-global-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .qme-global-actions p:empty { display: none; }
+}

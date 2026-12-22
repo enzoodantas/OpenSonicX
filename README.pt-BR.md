@@ -36,6 +36,12 @@ Em uma máquina virtual Linux isolada, o editor oficial 1.3.1 rodou pelo Wine e 
 
 O [cliente nativo para Linux](qme100-linux/NATIVO.md) completou uma atualização física de 1.2.1 para 1.3.0. Depois do reinício, o cliente e o HTML portátil confirmaram 1.3.0 por USB e conferiram os 198 presets com o backup. A gravação continua experimental. A recuperação após interrupção não foi testada.
 
+### Configurações globais
+
+Com o firmware 1.3.0, termine ou cancele a leitura dos presets e abra **Configurações globais** abaixo do canal MIDI. A janela lê 25 ajustes por USB, incluindo entrada, No CAB por saída, áudio USB e equalização global de quatro bandas. Essas configurações afetam todos os presets.
+
+**Aplicar** envia apenas os campos alterados e confere cada valor na pedaleira. **Reler** descarta as edições locais e consulta o equipamento. Se a comunicação falhar, alguns campos podem ter sido aplicados. Confira os valores com **Reler**. A leitura foi validada em hardware e o envio foi testado em simulação.
+
 ### Acompanhar a pedaleira ao vivo
 
 **Na pedaleira** mostra a posição ativa e a última mudança de bloco recebida por USB. Ao pisar no CTRL, observe o botão no modelo 3D e os LEDs dos efeitos. O pedal de expressão 3D acompanha mensagens MIDI de EXP 1 ou mudanças de volume do bloco VOL recebidas por USB. A cadeia acompanha essas mudanças quando a prévia corresponde à posição ativa. As outras prévias e os arquivos exportados mantêm os valores salvos.

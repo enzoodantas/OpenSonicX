@@ -34,6 +34,12 @@ We ran Sonicake’s Windows editor 1.3.1 under Wine in an isolated Linux VM. All
 
 The [native Linux CLI](qme100-linux/NATIVO.md) completed a physical upgrade from 1.2.1 to 1.3.0. After restart, both the CLI and the portable HTML editor reported 1.3.0 over USB and matched all 198 presets against the backup. Writing firmware remains experimental. Recovery from a partial write has not been tested.
 
+### Global settings
+
+On firmware 1.3.0, finish or cancel the preset scan and select **Global settings** below the MIDI channel. The editor reads 25 settings over USB, including input, per-output No CAB, USB audio and four-band global EQ. These settings affect every preset.
+
+**Apply** sends only edited fields and reads each value back. **Refresh** discards local edits and reads the device again. If communication fails, some changes may already have taken effect. Use **Refresh** to check. Reads were verified on hardware and writes were tested in simulation.
+
 ### Live pedal feedback
 
 **On pedal** shows the active slot and the last block change received over USB. Press CTRL to see the 3D switch move and the affected LEDs change. The 3D expression pedal follows incoming EXP 1 MIDI or changes to its VOL assignment over USB. The chain follows these changes only while previewing the active slot. Other previews and exports keep their saved values.

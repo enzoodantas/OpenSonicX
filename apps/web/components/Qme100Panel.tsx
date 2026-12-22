@@ -5,6 +5,7 @@ import { qmeEffect, qmeLabel, QME100_SLOTS, QME100_SWITCHES, QME100_LEVELS, qme1
 import { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { QmeLibrary, StoredChain } from './QmeLibrary';
 import type { QmeCatalog } from '@/lib/qmeCatalog';
+import { QmeGlobals } from './QmeGlobals';
 import { QmeFirmware } from './QmeFirmware';
 import { QmeEffects } from './QmeEffects';
 import { Qme100Pedal } from './Qme100Pedal';
@@ -130,6 +131,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
               </select>
             </label>
             <p>{channel ? t('qme.note') : t('qme.setup')}</p>
+            <QmeGlobals library={library} />
           </div>
         </header>
         <QmeFirmware version={library.firmware} presets={library.presets} />
