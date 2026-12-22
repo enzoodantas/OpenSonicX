@@ -73,10 +73,9 @@ export const siteEn = {
   'site.pedals.sb.status': 'Supported',
   'site.pedals.sb.text':
     'The same editor as the Pocket Master, with the Smart Box’s own models: live edits, presets (the official .prst and .json), a Controls tab with footswitch and EXP / FS jack settings, IR and captures, TONE3000 and the tone assistant, each write read back from the unit. Deleting a slot and the factory reset ask you to type the slot’s label or RESET first. Tested with firmware V1.0.6.',
-  'site.pedals.soon.status': 'Coming soon',
-  'site.pedals.soon.name': 'Sonicake Matribox and Matribox II',
-  'site.pedals.soon.text':
-    'Planned. Meanwhile, every supported pedal has a MIDI tab that shows its MIDI implementation and helps set up a controller; a USB pedal can switch to Bluetooth from the toolbar, and the editor works on a phone.',
+  'site.pedals.soon.status': 'Experimental',
+  'site.pedals.soon.name': 'Sonicake Matribox II (QME-100)',
+  'site.pedals.soon.text': 'This fork reads all 198 saved presets over USB, previews the signal chain and offers live MIDI controls. See the fork README for setup.',
   'site.pedals.browsers':
     'Chrome, Edge and Opera on a computer over USB; Bluetooth in Chrome and Edge. Not supported: Safari and every browser on iPhone and iPad (no Web MIDI there). The desktop app covers macOS, Windows and Linux without a browser.',
   'site.privacy.title': 'Your keys stay with you',
@@ -182,10 +181,9 @@ export const sitePt: Record<keyof typeof siteEn, string> = {
   'site.pedals.sb.status': 'Suportada',
   'site.pedals.sb.text':
     'O mesmo editor da Pocket Master, com os modelos próprios da Smart Box: edições ao vivo, presets (o .prst oficial e .json), uma aba Controles com footswitches e a entrada EXP / FS, IR e capturas, TONE3000 e o assistente de timbre, cada gravação conferida por leitura na unidade. Apagar um slot e restaurar a fábrica pedem que se digite antes o rótulo do slot ou RESET. Testado com o firmware V1.0.6.',
-  'site.pedals.soon.status': 'Em breve',
-  'site.pedals.soon.name': 'Sonicake Matribox e Matribox II',
-  'site.pedals.soon.text':
-    'Planejadas. Enquanto isso, toda pedaleira suportada tem uma aba MIDI que mostra a implementação MIDI dela e ajuda a configurar um controlador; uma pedaleira USB pode passar para Bluetooth pela barra de ferramentas, e o editor funciona no celular.',
+  'site.pedals.soon.status': 'Experimental',
+  'site.pedals.soon.name': 'Sonicake Matribox II (QME-100)',
+  'site.pedals.soon.text': 'Este fork lê os 198 presets salvos via USB, mostra a cadeia de efeitos e oferece controles MIDI ao vivo. Veja a configuração no README do fork.',
   'site.pedals.browsers':
     'Chrome, Edge e Opera no computador, por USB; Bluetooth no Chrome e no Edge. Sem suporte: Safari e todos os navegadores no iPhone e no iPad (não têm Web MIDI). O app desktop cobre macOS, Windows e Linux sem navegador.',
   'site.privacy.title': 'Suas chaves ficam com você',

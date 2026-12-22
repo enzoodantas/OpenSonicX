@@ -14,6 +14,7 @@ interface Props {
   transport: 'usb' | 'ble' | null;
   /** The connected pedal, named in the header and the status chip. */
   pedal: PedalKind | null;
+  qme100?: boolean;
   /** MIDI access was refused or needs a click: offer the one button that asks again. */
   midiRefused: boolean;
   onEnable: () => void;
@@ -36,6 +37,7 @@ const STATUS_KEY: Record<Status, MessageKey> = {
 
 export function Toolbar(p: Props) {
   const { t } = useI18n();
+  const pedalName = p.qme100 ? 'Matribox II' : p.pedal ? PEDAL_NAMES[p.pedal] : null;
   const linked = p.status === 'connected' || p.status === 'reading';
   // Known only in the browser; checked after mount so the server and first render agree. Rendered
   // until then: the browsers the editor works in have it, and a late button shifts the page.
@@ -53,14 +55,14 @@ export function Toolbar(p: Props) {
           ◉
         </span>
         <span>OpenSonicX</span>
-        {linked && p.pedal && <span className="brand-pedal">· {PEDAL_NAMES[p.pedal]}</span>}
+        {linked && pedalName && <span className="brand-pedal">· {pedalName}</span>}
       </div>
       <div className="actions">
         <ThemeToggle />
         <LanguageSwitch />
         <span className={`status status-${p.status}`} role="status">
           <span className="status-dot" aria-hidden />
-          {p.status === 'connected' && p.pedal ? t(p.transport === 'ble' ? 'status.bluetooth' : 'status.usb', { pedal: PEDAL_NAMES[p.pedal] }) : t(STATUS_KEY[p.status])}
+          {p.status === 'connected' && pedalName ? t(p.transport === 'ble' ? 'status.bluetooth' : 'status.usb', { pedal: pedalName }) : t(STATUS_KEY[p.status])}
         </span>
         {!linked ? (
           <>

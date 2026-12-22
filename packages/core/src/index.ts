@@ -62,6 +62,8 @@ export * from './matribox/edit.ts';
 export * from './matribox/globals.ts';
 export * from './matribox/drum.ts';
 export * from './pedals.ts';
+export * from './qme100.ts';
+export * from './qme100-preset.ts';
 export * from './midi-implementation.ts';
 export * from './profile.ts';
 export * from './matribox/build.ts';

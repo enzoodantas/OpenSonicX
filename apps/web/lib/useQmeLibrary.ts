@@ -1,0 +1,65 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { QME100_COUNT, qmeReader, toHex, type MidiPort, type QmePreset } from '@pocket-master/core';
+
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+export function useQmeLibrary(port: MidiPort) {
+  const [presets, setPresets] = useState<QmePreset[]>([]);
+  const [received, setReceived] = useState('—');
+  const [failed, setFailed] = useState<number | null>(null);
+  const [reading, setReading] = useState(true);
+  const reader = useRef<ReturnType<typeof qmeReader> | null>(null);
+  const job = useRef<AbortController | null>(null);
+
+  const scan = useCallback(async (start: number) => {
+    const link = reader.current;
+    if (!link || job.current) return;
+    const task = new AbortController();
+    job.current = task;
+    setFailed(null);
+    setReading(true);
+    if (start === 0) setPresets([]);
+    let slot = start;
+    try {
+      for (; slot < QME100_COUNT && !task.signal.aborted; slot++) {
+        let preset: QmePreset;
+        try {
+          preset = await link.read(slot);
+        } catch {
+          // Allow late USB fragments to drain before retrying the same position once.
+          await pause(250);
+          if (task.signal.aborted) break;
+          preset = await link.read(slot);
+        }
+        if (task.signal.aborted) break;
+        setPresets((prev) => [...prev, preset]);
+        if (slot + 1 < QME100_COUNT) await pause(45);
+      }
+    } catch {
+      if (!task.signal.aborted) setFailed(slot);
+    } finally {
+      if (job.current === task) {
+        job.current = null;
+        setReading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    setReceived('—');
+    setPresets([]);
+    const link = qmeReader(port, (bytes) => setReceived(toHex(bytes)));
+    reader.current = link;
+    // Delay until after the initial mount, including React's development remount.
+    const firstRead = setTimeout(() => void scan(0), 0);
+    return () => {
+      clearTimeout(firstRead);
+      job.current?.abort();
+      job.current = null;
+      reader.current = null;
+      link.close();
+    };
+  }, [port, scan]);
+
+  return { presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+}

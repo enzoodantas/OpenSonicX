@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { type MidiImplementation, pedalOfPort, type ReadMessage, readControllerMessage } from '@pocket-master/core';
+import { type MidiImplementation, isQme100Port, pedalOfPort, type ReadMessage, readControllerMessage } from '@pocket-master/core';
 import { entryName, monitorLine } from '@/lib/midiMonitorLine';
 import { Fold } from './Fold';
 import { useI18n } from './I18n';
@@ -46,7 +46,7 @@ export function MidiMonitor({ impl }: { impl: MidiImplementation }) {
     setError(false);
     try {
       const access = await navigator.requestMIDIAccess();
-      const found = [...access.inputs.values()].filter((p) => p.state === 'connected' && pedalOfPort(p.name) === null);
+      const found = [...access.inputs.values()].filter((p) => p.state === 'connected' && pedalOfPort(p.name) === null && !isQme100Port(p.name));
       for (const input of found) {
         const name = input.name ?? input.id;
         input.onmidimessage = (event) => {

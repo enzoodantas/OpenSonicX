@@ -33,9 +33,9 @@ footer{font-size:14px;color:#a9b7bf}
 <header><span>SONICAKE / QME-100</span><span>SOMENTE LEITURA</span></header>
 <h1>Matribox II</h1>
 <p>Autorize o acesso MIDI e mova o pedal de expressão. Se a pedaleira transmitir mensagens, elas aparecerão aqui.</p>
-<section><span id="state" role="status">Escuta parada.</span><button id="start">Iniciar escuta</button></section>
+<section><span id="state" role="status">Escuta parada.</span><button type="button" id="start">Iniciar escuta</button></section>
 <article>
-<section><div><small>ENTRADA MIDI</small> &nbsp; <output id="count">0</output></div><button id="clear">Limpar</button></section>
+<section><div><small>ENTRADA MIDI</small> &nbsp; <output id="count">0</output></div><button type="button" id="clear">Limpar</button></section>
 <ol id="events" aria-label="Últimas mensagens MIDI"></ol>
 </article>
 <footer>Últimas 80 mensagens, da mais recente à mais antiga. A ausência de eventos pode significar que o controle só atua internamente. A página funciona localmente, sem gravar áudio ou enviar comandos.</footer>
@@ -80,7 +80,7 @@ start.onclick = async () => {
     const access = await navigator.requestMIDIAccess({sysex:false});
     stopListening = createMonitor(access, show, receive);
     start.textContent = "Parar escuta";
-  } catch (e) {
+  } catch {
     show("Acesso MIDI indisponível. Confira a permissão do Chrome e tente novamente.");
   } finally {
     start.disabled = false;

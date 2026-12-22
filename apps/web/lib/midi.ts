@@ -1,4 +1,4 @@
-import { PEDAL_PRIORITY, pedalOfPort, type MidiPort, type PedalKind } from '@pocket-master/core';
+import { PEDAL_PRIORITY, isQme100Port, pedalOfPort, type MidiPort, type PedalKind } from '@pocket-master/core';
 
 export class MidiUnavailableError extends Error {}
 
@@ -21,7 +21,7 @@ export async function openMidi(): Promise<MIDIAccess> {
 }
 
 export interface FoundPedal<I extends MIDIPort, O extends MIDIPort> {
-  readonly kind: PedalKind;
+  readonly kind: PedalKind | 'qme100';
   readonly input: I;
   readonly output: O;
 }
@@ -40,13 +40,17 @@ export function findPedal<I extends MIDIPort, O extends MIDIPort>(inputs: Iterab
     const output = outs.find((p) => pedalOfPort(p.name) === kind);
     if (input && output) return { kind, input, output };
   }
+  // The QME-100 has its own SysEx protocol. Require exactly one matching pair.
+  const qmeIns = ins.filter((port) => isQme100Port(port.name));
+  const qmeOuts = outs.filter((port) => isQme100Port(port.name));
+  if (qmeIns.length === 1 && qmeOuts.length === 1) return { kind: 'qme100', input: qmeIns[0]!, output: qmeOuts[0]! };
   return null;
 }
 
 /** The plugged-in pedal ports as one string: it changes when a pedal is plugged in or out. */
 export function pedalPortsKey(ports: Iterable<MIDIPort>): string {
   return [...ports]
-    .filter((p) => plugged(p) && pedalOfPort(p.name) !== null)
+    .filter((p) => plugged(p) && (pedalOfPort(p.name) !== null || isQme100Port(p.name)))
     .map((p) => `${p.type}:${p.id}`)
     .sort()
     .join(',');

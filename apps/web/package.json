@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:qme100": "node scripts/build-qme100.ts",
     "build:worker": "esbuild lib/convert.worker.ts --bundle --format=esm --target=es2022 --outfile=public/convert-worker.js --log-level=warning",
     "predev": "npm run build:worker",
     "dev": "next dev",

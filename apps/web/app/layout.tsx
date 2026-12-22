@@ -8,6 +8,7 @@ import './hardware.css';
 import './eq.css';
 import './viz.css';
 import './midi.css';
+import './qme100.css';
 import './phone.css';
 import { I18nProvider } from '@/components/I18n';
 import { THEME_BOOT_SCRIPT } from '@/components/ThemeToggle';

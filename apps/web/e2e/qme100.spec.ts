@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+import { collapse, expand } from '../../../packages/core/src/frame.ts';
+import { wireMidi } from './fixtures.ts';
+
+const port = 'Matribox II MIDI 1';
+
+function savedSlot(slot: number) {
+  const bytes = new Uint8Array(1200);
+  bytes[6] = bytes[12] = bytes[104] = slot;
+  bytes.set(new TextEncoder().encode(`Demo ${slot + 1}`), 28);
+  for (let i = 0; i < 12; i++) {
+    bytes[108 + i] = i;
+    bytes.set([20, 0, 68, 0, i, 1, 15, 0, i, 0, 0, 0], 120 + i * 72);
+  }
+  new DataView(bytes.buffer).setFloat32(132 + 2 * 72 + 4, 6.5, true);
+  return Array.from({ length: 7 }, (_, i) => {
+    const start = i * 185;
+    return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 48, 9, start % 128, start >> 7, ...expand(bytes.slice(start, start + 185)), 247);
+  });
+}
+
+test('QME-100 preview, 3D rotation and catalog are local until a load is confirmed', async ({ page }) => {
+  const changes: number[][] = [];
+  const reads: number[] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] !== 17 || bytes.length !== 46) {
+          changes.push([...bytes]);
+          return [];
+        }
+        const slot = collapse(bytes.subarray(13, -1))[6]!;
+        reads.push(slot);
+        return savedSlot(slot);
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  await expect(page.locator('.qme-saved h2')).toContainText('Demo 1');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume reading' }).click();
+  await page.locator('.qme-list button').nth(1).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.qme-lcd b')).toHaveText('01B Demo 2');
+  const model = page.locator('.qme-scene');
+  await model.press('ArrowRight');
+  await expect(page.locator('.qme-body')).toHaveAttribute('style', /rotateZ\(-5deg\)/);
+  await model.press('Enter');
+  await expect(page.locator('.qme-body')).toHaveAttribute('style', /rotateZ\(-10deg\)/);
+  const loadCatalog = async (text: string) => page.locator('.qme-detail input').setInputFiles({ name: 'algorithm.xml', mimeType: 'application/xml', buffer: Buffer.from(text) });
+  await loadCatalog('<bad>');
+  await expect(page.locator('.qme-saved [role=alert]')).toBeVisible();
+  await loadCatalog('<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo amp"><Knob ID="1" idx="0" Name="Gain" Suffix="dB"/></Alg></Catalog></Root>');
+  await expect(page.locator('.qme-params dd')).toHaveText('6.5 dB');
+  await page.locator('.qme-heading select').selectOption('2');
+  await page.locator('.qme-saved .qme-load').click();
+  await page.locator('dialog[open]').getByText('Cancel').click();
+  expect(changes).toEqual([]);
+  expect(reads.length).toBeGreaterThan(1);
+  await page.locator('.qme-saved .qme-load').click();
+  await page.locator('dialog[open] .qme-load').click();
+  await page.locator('.qme-blocks').getByRole('button', { name: 'AMP On' }).click();
+  await expect
+    .poll(() => changes)
+    .toEqual([
+      [177, 0, 0, 193, 1],
+      [177, 50, 127],
+    ]);
+  await page.evaluate((name) => window.__midi.unplug(name), port);
+  await expect(page.locator('.qme-grid')).toHaveCount(0);
+});

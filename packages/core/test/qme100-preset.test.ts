@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { crc32 } from 'node:zlib';
+import { expand, collapse } from '../src/frame.ts';
+import { parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest } from '../src/qme100-preset.ts';
+import type { MidiPort } from '../src/link.ts';
+
+function fixture() {
+  const bytes = new Uint8Array(1200);
+  bytes[6] = bytes[12] = bytes[104] = 197;
+  bytes.set(new TextEncoder().encode('Demo'), 28);
+  for (let i = 0; i < 12; i++) {
+    bytes[108 + i] = 11 - i;
+    bytes.set([20, 0, 68, 0, i, i % 2, 15, 0, i, 0, 0, 7], 120 + i * 72);
+  }
+  const view = new DataView(bytes.buffer);
+  view.setFloat32(132 + 2 * 72, 47.5, true);
+  view.setUint32(132 + 6 * 72, 0xfffeab12, true);
+  bytes[1199] = 253;
+  return bytes;
+}
+
+function pages() {
+  const data = fixture();
+  return Array.from({ length: 7 }, (_, i) => {
+    const start = i * 185;
+    return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 48, 9, start % 128, start >> 7, ...expand(data.slice(start, start + 185)), 247);
+  });
+}
+
+test('QME-100 direct request addresses the same saved slot in all three fields', () => {
+  assert.deepEqual([0, 125, 126, 197].map(qmeLabel), ['01A', '42C', '43A', '66C']);
+  const req = qmeReadRequest(197);
+  assert.equal(req.length, 46);
+  assert.deepEqual([...req.slice(0, 13)], [240, 33, 37, 126, 71, 80, 45, 50, 17, 16, 0, 0, 0]);
+  assert.deepEqual([...collapse(req.subarray(13, -1))], [0, 0, 4, 0, 1, 0, 197, 0, 1, 0, 4, 0, 197, 0, 197, 0]);
+  for (const bad of [-1, 1.1, 198]) assert.throws(() => qmeReadRequest(bad), RangeError);
+});
+
+test('QME-100 pages reconstruct in offset order and retain opaque words for export', () => {
+  const accept = qmePages(197);
+  const packets = pages().reverse();
+  assert.equal(accept(Uint8Array.of(0xf0, 0x7e, 0xf7)), null);
+  for (const packet of packets.slice(0, -1)) assert.equal(accept(packet), null);
+  const preset = accept(packets.at(-1)!);
+  assert.ok(preset);
+  assert.equal(preset.name, 'Demo');
+  assert.equal(preset.chain[0]?.id, 'VOL');
+  assert.equal(preset.chain[0]?.enabled, true);
+  assert.equal(preset.chain[9]?.parameters[0], 47.5);
+  assert.equal(preset.chain[5]?.parameters[0], null);
+  assert.equal(preset.chain[5]?.algorithm, 0x07000006);
+  const file = qmePrst(preset);
+  const view = new DataView(file.buffer);
+  assert.equal(file.length, 1259);
+  assert.equal(new TextDecoder().decode(file.slice(0, 15)), 'CUSTOM_FLAGTSRP');
+  assert.deepEqual(file.slice(55, 1247), fixture().slice(8));
+  assert.equal(view.getUint32(1247), crc32(file.slice(55, 1247)));
+  assert.equal(view.getUint32(1251, true), 1251);
+  assert.equal(
+    view.getUint32(1255),
+    file.slice(0, 1255).reduce((s, n) => s + n, 0),
+  );
+});
+
+test('QME-100 rejects stale replies, corrupt pages, invalid order and inconsistent slots', () => {
+  const packet = pages()[0]!;
+  const accept = qmePages(197);
+  accept(packet);
+  assert.throws(() => accept(packet), /duplicate/);
+  assert.throws(() => pages().forEach(qmePages(196)), /Unexpected/);
+  assert.throws(() => qmePages(197)(packet.slice(0, -1)), /Invalid/);
+  packet[13] = 16;
+  assert.throws(() => qmePages(197)(packet), /nibble/);
+  for (const index of [12, 104, 108, 120, 124, 125]) {
+    const data = fixture();
+    data[index] = 99;
+    assert.throws(() => parseQmePreset(data));
+  }
+  assert.throws(() => parseQmePreset(new Uint8Array(1211)));
+});
+
+test('QME-100 handles channel messages separately, serializes reads and disconnects cleanly', async () => {
+  let receive: Parameters<MidiPort['listen']>[0] = null;
+  const sent: Uint8Array[] = [];
+  const channel: Uint8Array[] = [];
+  const reader = qmeReader(
+    {
+      listen(fn) {
+        receive = fn;
+      },
+      send(bytes) {
+        sent.push(bytes);
+      },
+    },
+    (bytes) => channel.push(bytes),
+  );
+  const first = reader.read(197);
+  await assert.rejects(reader.read(1), /unavailable/);
+  const emit = (bytes: Uint8Array) => receive?.(bytes);
+  emit(Uint8Array.of(0xb0, 7, 53));
+  pages().forEach(emit);
+  assert.equal((await first).slot, 197);
+  assert.equal(channel.length, 1);
+  assert.equal(sent.length, 1);
+  const pending = reader.read(2);
+  reader.close();
+  await assert.rejects(pending, /disconnected/);
+  await assert.rejects(reader.read(2), /unavailable/);
+  assert.equal(receive, null);
+});

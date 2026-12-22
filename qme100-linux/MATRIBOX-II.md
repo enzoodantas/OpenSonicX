@@ -1,6 +1,6 @@
 # Sonicake Matribox II (QME-100) no Linux
 
-Em 21/12/2026, o Ubuntu 26.04.1 LTS reconheceu a Sonicake Matribox II via USB com o driver `snd-usb-audio`. O sistema expôs áudio e MIDI no modo esperado. A versão instalada e a troca de mensagens com a unidade ainda precisam de confirmação.
+Em 21/12/2026, o Ubuntu 26.04.1 LTS reconheceu a Sonicake Matribox II via USB com o driver `snd-usb-audio`. O sistema expôs áudio e MIDI no modo esperado. Em 22/12/2026, confirmamos a leitura de presets por USB MIDI. A versão instalada ainda precisa de confirmação em GLOBAL → About.
 
 ## Diagnóstico da conexão
 
@@ -10,9 +10,48 @@ Em 21/12/2026, o Ubuntu 26.04.1 LTS reconheceu a Sonicake Matribox II via USB co
 | Áudio | 6 canais da pedaleira para o PC e 4 do PC para a pedaleira, 44,1 kHz, 16 ou 24 bits |
 | MIDI | Interface USB 3, endpoints bulk `0x03` de saída do PC e `0x83` de entrada no PC |
 | ALSA | Placa 2, MIDI bruto `hw:2,0`, sequenciador `24:0`, porta bidirecional `Matribox II MIDI 1` |
-| Tráfego | 0 bytes enviados e 0 recebidos no momento da consulta |
+| Tráfego | Cada leitura de preset enviou 46 bytes e recebeu 2.498 bytes, incluindo os cabeçalhos e delimitadores |
 
-Os valores vieram de `/sys/bus/usb/devices`, `/proc/asound/card2` e `/proc/asound/seq/clients`. Os números de placa e de porta podem mudar após reconexão. O descritor USB `bcdDevice=0101` não comprova a versão do firmware. O ambiente de análise não expôs `/dev/snd` nem permitiu acessar o PipeWire. Nenhum fluxo de áudio ou comando MIDI foi iniciado.
+Os valores vieram de `/sys/bus/usb/devices`, `/proc/asound/card2` e `/proc/asound/seq/clients`. Os números de placa e de porta podem mudar após reconexão. O descritor USB `bcdDevice=0101` não comprova a versão do firmware.
+
+## Compatibilidade com o OpenSonicX em 22/12/2026
+
+Comparamos a unidade com a [implementação da Pro em 3d67a1e](https://github.com/fgbona/OpenSonicX/blob/3d67a1e07a5bcce98367cdc6c27698736a0cc306/docs/matribox.md). A consulta universal de identidade ficou sem resposta. Usamos uma solicitação de leitura de posição salva baseada no [protocolo independente da Matribox II](https://github.com/phellipeandrade/matribox-ii-mcp-server/blob/3611259fc2d0702b90c9cd2fa6b5a4df8acc0b56/research/preset-protocol.md). O teste usou somente leitura, sem selecionar ou gravar presets.
+
+- O ALSA recebeu respostas das posições 01A, 42C, 43A e 66C. Os índices devolvidos foram 0, 125, 126 e 197. Cada resposta trouxe sete mensagens SysEx com 185 bytes úteis nas seis primeiras e 90 na última.
+- Uma consulta independente pelo Web MIDI do Chrome com SysEx habilitado repetiu a leitura de 01A. O nome, a ordem e os dados dos blocos coincidiram com a leitura via ALSA.
+- O interpretador da Pro rejeitou o cabeçalho real da QME-100. Mesmo depois de remontar a resposta, o interpretador de presets da Pro rejeitou o tamanho. As duas verificações devem continuar ativas para a Pro.
+
+| Característica | Pro no projeto original | QME-100 |
+| --- | --- | --- |
+| Posições | 60 bancos de 4 | 66 bancos de 3 |
+| Prefixo SysEx | `F0 21 25 4D 50 00 00` | `F0 21 25 7E 47 50 2D 32` |
+| Preset lido | 1.211 bytes após descompressão, seções | 1.200 bytes após remontagem, campos de posição fixa |
+| Acesso à posição | A rotina da Pro seleciona antes de ler | A consulta direta devolveu a posição pedida |
+| Blocos simultâneos e IRs do usuário | 12 e 20 | 10 e 15 |
+| Ativação dos blocos | CC 43–54 por posição | CC 48–57 por função |
+| BPM | 40–300 | 40–250 |
+
+A QME-100 retornou 12 registros de 72 bytes a partir do deslocamento 120 em cada uma das quatro leituras. A capacidade de processamento simultâneo é de dez blocos segundo a [Sonicake](https://www.sonicake.com/products/matribox-ii). Preservar os doze registros e os 216 bytes finais ao analisar os dados. O nome ocupa até 16 bytes no deslocamento 28 e a ordem começa em 108. Confirmar o significado dos campos com dados de outros timbres antes de editar.
+
+## Painel MIDI no OpenSonicX
+
+Siga as [instruções de instalação](../README.pt-BR.md#como-usar-este-fork-no-linux). O editor completo prioriza os outros modelos já suportados quando estão conectados juntos. A edição portátil procura só a QME-100. Use um único par de portas da Matribox II e permita acesso MIDI com SysEx.
+
+1. A leitura automática consulta uma posição por vez e pode ser cancelada e retomada. A prévia e o visor 3D mostram a posição salva. Arraste o modelo ou use as setas para girá-lo. Enter restaura a vista inicial.
+2. Selecione um bloco na cadeia para consultar seu estado e código. **Abrir algorithm.xml** usa o catálogo opcional do editor oficial para exibir nomes e valores. No Windows, procure em `Sonicake/Matribox II/Resource/Matribox II/File/algorithm.xml` na pasta de instalação. O painel usa o campo `ID` do controle como índice de armazenamento. Sem correspondência, mantém o código hexadecimal.
+3. **Exportar preset** gera um arquivo `.prst` de 1.259 bytes. **Backup** fica disponível após 198 leituras e gera JSON com um arquivo por posição em Base64. O arquivo preserva dados desconhecidos no preset, inclusive os campos de CAB que não representam números finitos. Mantenha também um backup oficial. A restauração, os arquivos externos de IR e as capturas NAM estão fora dessa exportação.
+4. Para comandos ao vivo, selecione o canal de **Input Ch (USB)**. Para Omni, use 1. O afinador, os blocos, o andamento, o volume e os controles rápidos atuam no som ativo. Os indicadores de envio registram comandos locais. A pedaleira pode mudar de estado por seus próprios botões.
+5. **Carregar na pedaleira** pede confirmação antes de enviar a troca de banco e programa. Salve na pedaleira as edições que quiser manter antes de confirmar.
+
+A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador ficam em `packages/core/src/qme100-preset.ts`. O componente `apps/web/components/Qme100Panel.tsx` é compartilhado pelo editor e pela versão portátil.
+
+### Validação em 22/12/2026
+
+- O Chrome leu **198 de 198** posições da QME-100 por USB no Linux. As consultas diretas usaram o comando `0x11`. O teste bloqueou qualquer outra mensagem de saída. Não houve troca de som, gravação nem atualização de firmware.
+- O teste de exportação conferiu tamanho, posição, CRC-32 e soma dos bytes dos 198 arquivos do JSON com uma implementação independente. O arquivo individual de 61C coincidiu com a entrada do backup.
+- Em 01A, 42C, 43A, 61C e 66C, o nome, a ordem e os 12 blocos exportados coincidiram com as capturas ALSA independentes. Algumas posições de memória mudam entre consultas do mesmo preset. Todas as diferenças ficaram nos [campos variáveis já documentados](https://github.com/phellipeandrade/matribox-ii-mcp-server/blob/3611259fc2d0702b90c9cd2fa6b5a4df8acc0b56/matribox_ii_mcp/preset_files.py). Para comparar duas leituras, considere esses campos antes de concluir que o timbre mudou.
+- O teste simulado em `apps/web/e2e/qme100.spec.ts` cobre rotação, cancelamento e retomada, abertura do catálogo, confirmação de troca, controle MIDI e desconexão. Os nomes e valores da captura de tela no README são exemplos simulados.
 
 ## Teste local de entrada
 
@@ -31,11 +70,11 @@ A [página oficial da QME-100](https://www.sonicake.com/pages/matribox-ii-firmwa
 
 ## Procedência do OpenSonicX
 
-O [projeto independente de Fernando Bona](https://github.com/fgbona/OpenSonicX) oferece aplicativo Linux e editor web. A [versão 2.2.1](https://github.com/fgbona/OpenSonicX/releases/tag/v2.2.1) tem tag com assinatura verificada pelo GitHub. O projeto lista a Matribox II comum como suporte futuro. A [documentação do protocolo](https://github.com/fgbona/OpenSonicX/blob/main/docs/matribox.md) descreve capturas da comunicação USB MIDI entre o editor oficial e uma **II Pro com firmware 1.2.2 e 240 presets**. A QME-100 tem 198 presets. Precisamos confirmar o formato dos dados antes de adaptar a leitura e a gravação.
+O [projeto independente de Fernando Bona](https://github.com/fgbona/OpenSonicX) oferece aplicativo Linux e editor web. A [versão 2.2.1](https://github.com/fgbona/OpenSonicX/releases/tag/v2.2.1) tem tag com assinatura verificada pelo GitHub. O projeto lista a Matribox II comum como suporte futuro. A [documentação do protocolo](https://github.com/fgbona/OpenSonicX/blob/main/docs/matribox.md) descreve capturas da comunicação USB MIDI entre o editor oficial e uma **II Pro com firmware 1.2.2 e 240 presets**. A QME-100 tem 198 presets. Este fork mantém separadas as duas implementações do protocolo.
 
-O repositório declara [licença MIT](https://opensource.org/license/mit), que permite modificar e distribuir o código com os avisos de direitos autorais e de permissão. O README credita o catálogo a pocket-master-mcp e PocketEdit. Antes de incorporar código ou dados, conferir LICENSE, NOTICE e THIRD_PARTY_NOTICES.md na versão escolhida. Esses arquivos não puderam ser consultados individualmente nesta pesquisa. A análise se limitou à documentação e ao histórico público de versões.
+O repositório declara [licença MIT](https://opensource.org/license/mit), que permite modificar e distribuir o código com os avisos de direitos autorais e de permissão. O README credita o catálogo a pocket-master-mcp e PocketEdit. O clone inclui os termos e créditos em [LICENSE](../LICENSE), [NOTICE](../NOTICE) e [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-## Primeira interface recomendada
+## Referência MIDI
 
 Usar a tabela MIDI do [manual oficial 1.3.0](https://cdn.shopify.com/s/files/1/0100/1950/4185/files/Matribox_II_Online_Manual_EN_Firmware_V1.3.0.pdf?v=1780542623), páginas impressas 13, 17 e 40–43. Em **GLOBAL → USB Audio**, escolher **6-in/4-out**. O modo 2-in/2-out não transporta MIDI. Em **MIDI**, verificar **MIDI In Source → USB Only** ou **Mixed** e o canal de entrada USB.
 
@@ -47,15 +86,11 @@ Usar a tabela MIDI do [manual oficial 1.3.0](https://cdn.shopify.com/s/files/1/0
 | Controles rápidos 1, 2 e 3 | CC 16, 18 e 20 de 0 a 100 |
 | FX1, FX2, AMP, NR, CAB, EQ, MOD, DLY, RVB e VOL | CC 48 a 57, respectivamente. Valores 0–63 desligam e 64–127 ligam |
 | Afinador | CC 58, com os mesmos intervalos de liga/desliga |
+| Andamento | CC 68 e 69, com BPM = 128 × CC 68 + CC 69 |
 | Tap tempo | CC 70 |
 
-## Planejamento do fork
+## Próximas etapas
 
-O [OpenSonicX já distribui um AppImage Linux](https://github.com/fgbona/OpenSonicX/blob/main/docs/desktop.md). A adaptação proposta é incluir o modelo QME-100. O plano se baseia na [estrutura documentada do projeto](https://github.com/fgbona/OpenSonicX#repository-layout). É preciso revisar o código da versão clonada antes de fechar os pontos de integração.
-
-Na pasta original do estudo, `bash preparar-fork.sh` usa o [GitHub CLI](https://cli.github.com/manual/gh_repo_fork) autenticado como `enzoodantas`, cria ou reutiliza o fork público, confere a origem, clona em `OpenSonicX/`, configura `upstream` e cria a branch local `feature/matribox-ii-qme100`. Copia o estudo e o monitor para `qme100-linux/` sem commit ou push. Se a pasta de destino existir, o script para sem sobrescrevê-la.
-
-1. **Reconhecimento.** Conferir a detecção de portas em `apps/web` e no aplicativo desktop. Separar II e II Pro antes de qualquer inicialização automática. Testar conexão, remoção, reconexão e dois aparelhos simultâneos. Verificar se o projeto original já incorporou o modelo.
-2. **Controle MIDI básico.** Em `packages/core`, modelar a QME-100 com 66 bancos de três posições. Testar as fronteiras 01A, 42C, 43A e 66C e rejeitar posições inválidas. Com a saída e o canal escolhidos pelo usuário, fazer um teste manual reversível do afinador e restaurar o estado inicial. Distinguir o último comando enviado do estado confirmado na pedaleira.
-3. **Leitura de presets.** Comparar mensagens do editor oficial da QME-100 com a implementação Pro em `packages/core/src/matribox/`. Validar identificação, blocos, tamanhos e respostas com amostras da unidade. Conferir os 198 nomes com o editor oficial. Manter a gravação desativada durante essa etapa.
-4. **Edição e backup.** Validar uma edição temporária e sua reversão. Testar gravação apenas com backup verificado e uma posição de teste escolhida pelo usuário. Tratar IR e NAM separadamente. Deixar atualizações de firmware a cargo do editor oficial.
+1. Conferir no hardware o afinador, a troca entre 42C e 43A e as respostas dos controles MIDI.
+2. Comparar os nomes, as unidades e os limites dos controles com o catálogo do editor oficial para a versão de firmware instalada.
+3. Validar a importação e a exportação de `.prst` com amostras oficiais. Antes de habilitar a gravação, definir uma posição de teste, fazer backup, aplicar uma edição reversível e comparar a releitura. Tratar IR e NAM separadamente.

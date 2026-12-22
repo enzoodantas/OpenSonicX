@@ -73,3 +73,17 @@ test("a refused MIDI permission is the person's choice: explained, not logged as
 test('any other MIDI failure is still logged', async () => {
   assert.equal((await refusedWith(new DOMException('boom', 'InvalidStateError'))).length, 1);
 });
+
+test('QME-100 pairs only one unambiguous connected pair and never mixes it with the Pro', () => {
+  const input = port('i', 'Matribox II MIDI 1');
+  const output = port('o', 'Matribox II MIDI 1');
+  const pro = port('pro', 'Matribox II PRO');
+  assert.equal(findPedal([input], [output])?.kind, 'qme100');
+  assert.equal(findPedal([input], [pro]), null);
+  assert.equal(findPedal([pro], [output]), null);
+  assert.equal(findPedal([input, pro], [output, pro])?.kind, 'matribox');
+  assert.equal(findPedal([input, port('i2', 'Matribox II')], [output]), null);
+  assert.equal(findPedal([input], [output, port('o2', 'Matribox II')]), null);
+  assert.equal(findPedal([input], [port('o', 'Matribox II', 'disconnected')]), null);
+  assert.notEqual(pedalPortsKey([input, output]), pedalPortsKey([input]));
+});

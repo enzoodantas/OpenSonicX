@@ -1,4 +1,30 @@
-# OpenSonicX
+# OpenSonicX · Matribox II (QME-100)
+
+[English](README.md) · [Conexão no Linux e protocolo MIDI](qme100-linux/MATRIBOX-II.md)
+
+Este fork adiciona um painel USB experimental para a **Sonicake Matribox II QME-100**. Testamos a leitura no Linux com uma unidade real e o Chrome. Arraste a pedaleira 3D ou use as setas para girá-la. Pressione Enter para voltar à posição inicial. O visor acompanha o preset em prévia.
+
+![Painel da Matribox II com biblioteca simulada, pedaleira 3D e cadeia de efeitos](docs/media/qme100.jpg)
+
+## Como usar este fork no Linux
+
+Com Node.js 22.18 ou superior, execute na raiz do repositório.
+
+```sh
+npm ci
+npm run build:qme100 -w @pocket-master/web
+```
+
+Abra **`dist/Matribox-II.html`** no Chrome e clique em **Conectar MIDI**. Para usar o aplicativo web completo, execute `npm run dev` e abra [localhost:3000](http://localhost:3000). O site e os botões de download abaixo pertencem ao projeto original.
+
+1. Conecte a pedaleira por USB. Em **GLOBAL → USB Audio**, escolha **6-in/4-out**. Em **MIDI In Source**, escolha **USB Only** ou **Mixed**. Permita o acesso MIDI com SysEx no navegador.
+2. O painel lê **01A a 66C** sem trocar o som. Pesquise pelo nome ou pela posição e selecione um bloco para consultar a cadeia salva. Para ver nomes de modelos e parâmetros, abra sua cópia do `algorithm.xml` da Matribox II. O arquivo fica no navegador.
+3. Exporte um `.prst` ou baixe os 198 presets juntos em JSON. Essa exportação experimental exclui os arquivos IR e NAM. Mantenha também o backup do editor oficial até validarmos a restauração.
+4. Escolha o canal de **Input Ch (USB)** para liberar os controles MIDI do som atual. **Carregar na pedaleira** pede confirmação porque a troca descarta edições pendentes. A gravação na memória e a restauração de backups ainda estão em desenvolvimento.
+
+A adaptação usa a [implementação de Phellipe Andrade sob licença MIT](https://github.com/phellipeandrade/matribox-ii-mcp-server). Veja os [créditos e as licenças](THIRD_PARTY_NOTICES.md).
+
+## Projeto original OpenSonicX
 
 [![Página do projeto](https://img.shields.io/badge/P%C3%A1gina%20do%20projeto-fgbona.github.io%2FOpenSonicX-FF8A00?logo=googlechrome&logoColor=white)](https://fgbona.github.io/OpenSonicX/about) [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Ffgbona.github.io%2FOpenSonicX%2Fdownloads.json)](https://github.com/fgbona/OpenSonicX/releases) [![Latest release](https://img.shields.io/github/v/release/fgbona/OpenSonicX?label=release)](https://github.com/fgbona/OpenSonicX/releases/latest) [![CI](https://github.com/fgbona/OpenSonicX/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fgbona/OpenSonicX/actions/workflows/ci.yml) [![Stars](https://img.shields.io/github/stars/fgbona/OpenSonicX?style=flat)](https://github.com/fgbona/OpenSonicX/stargazers) [![License](https://img.shields.io/github/license/fgbona/OpenSonicX)](LICENSE) [![Sponsor](https://img.shields.io/badge/Sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/fgbona) [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/fgbona)
 
@@ -18,7 +44,7 @@ servidor MCP, para um assistente de IA montar na pedaleira o timbre que você de
 - **Sonicake Smart Box**: suporte oficial desde a 2.0: edições ao vivo, presets, ajustes globais, slots
   de IR e captura (apagar um slot e restaurar a fábrica pedem que se digite antes o rótulo do
   slot ou RESET), TONE3000 e o assistente de tom ([docs/smart-box.md](docs/smart-box.md), em inglês).
-- **Em breve:** Sonicake Matribox e Matribox II.
+- **Em breve:** Sonicake Matribox.
 
 ## Início rápido
 

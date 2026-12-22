@@ -136,6 +136,7 @@ export interface PocketMasterState {
   readonly pedal: PedalKind | null;
   /** The Matribox II Pro's open ports while it is the connected pedal (its editor drives them). */
   readonly matribox: MidiPort | null;
+  readonly qme100: MidiPort | null;
   /** The settings reply (12 10) a Smart Box read-back found differing from what was written: the open Global options show it. */
   readonly globalsReadback: Uint8Array | null;
 }
@@ -162,6 +163,7 @@ const INITIAL: PocketMasterState = {
   tuner: false,
   pedal: null,
   matribox: null,
+  qme100: null,
   globalsReadback: null,
 };
 
@@ -637,11 +639,38 @@ export function usePocketMaster() {
       indexRef.current = null;
       pedalModifiedRef.current = null;
       historyRef.current = EMPTY_HISTORY;
-      patch({ status: 'connecting', error: null, restorePoint: null, names: null, history: EMPTY_HISTORY, firmware: null, tuner: false, pedal: kind, matribox: null });
+      patch({
+        status: 'connecting',
+        error: null,
+        restorePoint: null,
+        names: null,
+        history: EMPTY_HISTORY,
+        firmware: null,
+        tuner: false,
+        pedal: kind === 'qme100' ? null : kind,
+        matribox: null,
+        qme100: null,
+      });
       try {
         await Promise.all([input.open(), output.open()]);
         if (stale()) return;
         const raw = webMidiPort(input, output);
+        if (kind === 'qme100') {
+          // No probes or heartbeat. A stale handler must never queue sends for a later replug.
+          const qme100: MidiPort = {
+            listen: raw.listen,
+            send(bytes) {
+              if (stale() || input.state !== 'connected' || output.state !== 'connected') throw new LinkClosedError();
+              raw.send(bytes);
+            },
+          };
+          transportClose.current = () => {
+            raw.listen(null);
+            void Promise.allSettled([input.close(), output.close()]);
+          };
+          patch({ status: 'connected', transport: 'usb', qme100 });
+          return;
+        }
         const port = kind === 'matribox' ? tapPort(raw) : raw;
         if (kind === 'matribox') {
           // The Matribox II Pro speaks another protocol: its own editor drives the ports.
@@ -701,6 +730,7 @@ export function usePocketMaster() {
       tuner: false,
       pedal: null,
       matribox: null,
+      qme100: null,
       preset: null,
       presetIndex: null,
       restorePoint: null,
@@ -737,6 +767,7 @@ export function usePocketMaster() {
       tuner: false,
       pedal: 'pocket-master',
       matribox: null,
+      qme100: null,
       preset: null,
       presetIndex: null,
       pedalModified: null,

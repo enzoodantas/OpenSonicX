@@ -28,6 +28,7 @@ import { Toolbar } from '@/components/Toolbar';
 import { usePocketMaster } from '@/lib/usePocketMaster';
 import { useI18n } from '@/components/I18n';
 import { useIsDesktop } from '@/lib/desktop';
+import { Qme100Panel } from '@/components/Qme100Panel';
 import { MatriboxEditor } from '@/components/MatriboxEditor';
 import { AiConnectionPanel } from '@/components/AiConnectionPanel';
 import { useAiAgent } from '@/lib/aiBridge';
@@ -133,18 +134,19 @@ export default function EditorPage() {
     setProposal(null);
   };
   const linked = pm.status === 'connected' || pm.status === 'reading';
-  // The Matribox II Pro has its own editor; everything below is the Pocket Master's.
+  // The two Matribox models use distinct editors and USB protocols.
   const matribox = linked && pm.pedal === 'matribox' ? pm.matribox : null;
-  const connected = linked && !matribox;
+  const qme100 = linked ? pm.qme100 : null;
+  const connected = linked && !matribox && !qme100;
   // The Smart Box speaks the Pocket Master's protocol and uses this editor; the core link sends it only
   // its allowlist (profile.ts), and the slot delete and factory reset only after their typed confirmation.
   const pocketPedal = pm.pedal === 'smart-box' ? 'smart-box' : 'pocket-master';
   // The desktop app's AI connection drives the same assistant tools once a preset is read.
   useAiAgent('pocket', connected && hasPreset ? toneAgent : null);
   // The Matribox editor has its own Undo (MatriboxEditor).
-  useUndoKeys(pm.undo, pm.redo, !matribox);
+  useUndoKeys(pm.undo, pm.redo, !matribox && !qme100);
   // The window (and the desktop app's title bar) names the connected pedal.
-  const pedalName = linked && pm.pedal ? PEDAL_NAMES[pm.pedal] : null;
+  const pedalName = qme100 ? 'Matribox II' : linked && pm.pedal ? PEDAL_NAMES[pm.pedal] : null;
   // The sidebar lists every preset: read the names once the pedal answered with its preset (a pedal
   // silent at first is read again later, and its names follow then).
   const { names, loadNames } = pm;
@@ -299,6 +301,7 @@ export default function EditorPage() {
         status={pm.status}
         transport={pm.transport}
         pedal={pm.pedal}
+        qme100={!!qme100}
         midiRefused={pm.midiRefused}
         onEnable={() => void pm.enable()}
         actions={
@@ -345,7 +348,9 @@ export default function EditorPage() {
         }
         onBluetooth={pm.connectBle}
       />
-      {matribox ? (
+      {qme100 ? (
+        <Qme100Panel port={qme100} />
+      ) : matribox ? (
         <>
           {pm.error && (
             <p className="alert" role="alert">
@@ -497,8 +502,8 @@ export default function EditorPage() {
         </div>
       )}
       {/* The log and "Report a problem" sit under the editor for both pedals, not in a dock tab. */}
-      {!matribox && showLog && <SysexLog log={pm.log} onClear={pm.clearLog} />}
-      {!matribox && logToggle}
+      {!qme100 && !matribox && showLog && <SysexLog log={pm.log} onClear={pm.clearLog} />}
+      {!qme100 && !matribox && logToggle}
     </>
   );
 }
