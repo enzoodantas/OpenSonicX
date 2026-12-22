@@ -47,6 +47,13 @@ Siga as [instruções de instalação](../README.pt-BR.md#como-usar-este-fork-no
 
 Na Matribox II com firmware 1.3.0, observamos por USB que cada toque no CTRL alternando o FX2 produziu um registro de bloco `0x0015` seguido de um registro `0x000F`. O primeiro atualiza os LEDs e o segundo anima o botão. O editor acompanha a posição inicial no deslocamento 8 da resposta de sistema e as mudanças de posição em `0x1008` com seletor zero. A recepção desses eventos não envia comandos de volta.
 
+### Edição de parâmetros da QME-100
+
+1. Selecione um bloco e abra o arquivo original `algorithm.xml` se o catálogo ainda não estiver carregado. Arraste um botão para cima ou para baixo, use a roda do mouse ou clique no valor para digitar. Shift permite ajuste fino. Um duplo clique restaura o valor salvo. O ponto ao lado do número do preset identifica um rascunho local. **Exportar rascunho** inclui as alterações. **Exportar preset** mantém a cópia salva.
+2. Com o firmware 1.3.0 e o preset ativo, **Ouvir ao vivo** recarrega o som salvo e envia os ajustes temporariamente. Comece com volume baixo. **Salvar na pedaleira** grava o rascunho sobre o preset salvo, inclusive se a prévia estiver pausada. Confira o destino e a lista antes de confirmar. O editor baixa um backup, confere se o preset mudou e verifica a gravação por USB. Edições feitas só na pedaleira podem ser descartadas. Salve ou exporte os rascunhos antes de desconectar. A restauração automática ainda não está disponível.
+
+A prévia usa o registro `0x0005` com o ID do controle. O firmware pode omitir confirmações repetidas. A gravação usa sete fragmentos de até 183 bytes para o preset ativo e compara os campos estáveis após reler a posição. Se a confirmação falhar, confira a pedaleira e releia a biblioteca antes de tentar outra vez. O editor não repete gravações automaticamente.
+
 A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador ficam em `packages/core/src/qme100-preset.ts`. O componente `apps/web/components/Qme100Panel.tsx` é compartilhado pelo editor e pela versão portátil.
 
 ### Validação em 22/12/2026

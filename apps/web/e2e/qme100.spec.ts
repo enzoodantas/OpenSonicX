@@ -16,6 +16,7 @@ function versionPages(minor: number, patch: number, settings?: Uint8Array) {
 
 function savedSlot(slot: number) {
   const bytes = new Uint8Array(1200);
+  bytes.set([0, 0, 4, 0, 1, 0]);
   bytes[6] = bytes[12] = bytes[104] = slot;
   bytes.set(new TextEncoder().encode(`Demo ${slot + 1}`), 28);
   for (let i = 0; i < 12; i++) {
@@ -370,4 +371,78 @@ test('QME-100 shortcuts preview, confirm and send exactly one recall on the sele
   await rows.first().dblclick();
   await expect(dialog).toContainText('01A Demo 1');
   expect(sent).toHaveLength(2);
+});
+
+test('QME-100 knobs edit a draft, preview live and verify a single preset upload', async ({ page }) => {
+  const saved = savedSlot(0);
+  const body = new Uint8Array(1208);
+  const writes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        const data = collapse(bytes.subarray(13, -1));
+        if (bytes[8] === 17) return bytes.length === 22 ? versionPages(3, 0) : data[6] === 0 ? saved : savedSlot(data[6]!);
+        writes.push([...data]);
+        if (bytes.length === 30 && data[0] === 8) return [bytes];
+        if (bytes[9] === 56 && bytes[10] === 9) {
+          const offset = bytes[11]! + 128 * bytes[12]!;
+          body.set(data, offset);
+          if (offset + data.length === 1208) {
+            expect([...body.slice(0, 16)]).toEqual([0, 0, 4, 0, 1, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 0]);
+            const view = new DataView(body.buffer);
+            expect(view.getFloat32(8 + 132 + 144 + 4, true)).toBe(7);
+            expect(view.getFloat32(8 + 132 + 144 + 8, true)).toBe(1);
+            body.set(body.slice(0, 8), 8); // Stored reads replace the duplicate destination record.
+            for (let i = 0; i < 7; i++) saved[i]!.set(expand(body.slice(8 + i * 185, 8 + (i + 1) * 185)), 13);
+            return [Uint8Array.of(...bytes.slice(0, 9), 8, 0, 0, 0, ...expand([16, 32, 4, 0, 0, 0, 0, 0]), 247)];
+          }
+        }
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  await expect(page.locator('.qme-list button').nth(1)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByText('Resume reading')).toBeVisible();
+  await page.locator('.qme-detail input').setInputFiles({
+    name: 'algorithm.xml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(
+      '<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo"><Knob ID="1" Name="Gain" Dmin="0" Dmax="10" step="0.5"/><Switch ID="2" Name="Boost"><Menu ID="0" Name="Off"/><Menu ID="1" Name="On"/></Switch></Alg></Catalog></Root>',
+    ),
+  });
+  const dial = page.getByRole('slider', { name: 'Gain' });
+  const edit = page.locator('.qme-edit');
+  await dial.press('ArrowUp');
+  await expect(dial).toHaveAttribute('aria-valuenow', '7');
+  await dial.dblclick();
+  await expect(dial).toHaveAttribute('aria-valuenow', '6.5');
+  await edit.locator('.knob-value').click();
+  await edit.locator('.knob-input').fill('7');
+  await edit.locator('.knob-input').press('Enter');
+  expect(writes).toHaveLength(0);
+  await page.locator('.qme-list button').nth(1).click();
+  await page.locator('.qme-list button').first().click();
+  await expect(dial).toHaveAttribute('aria-valuenow', '7');
+  await edit.getByRole('button', { name: 'Listen live' }).click();
+  await page.locator('dialog[open] .qme-save').click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]!.slice(8, 16)).toEqual([5, 0, 12, 0, 2, 1, 0, 0]);
+  await edit.getByLabel('Boost').selectOption('1');
+  await expect.poll(() => writes.length).toBe(3);
+  await edit.getByRole('button', { name: /Save to pedal/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(writes).toHaveLength(3);
+  await edit.getByRole('button', { name: /Save to pedal/ }).click();
+  const download = page.waitForEvent('download');
+  await page.locator('dialog[open] .qme-save').click();
+  expect((await download).suggestedFilename()).toContain('01A-Demo 1-backup');
+  await expect(edit.getByRole('status')).toContainText('Saved and verified');
+  await expect(dial).toHaveAttribute('aria-valuenow', '7');
+  await expect(edit.getByRole('button', { name: /Save to pedal/ })).toBeDisabled();
+  expect(writes).toHaveLength(10);
 });

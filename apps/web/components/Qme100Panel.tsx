@@ -150,7 +150,9 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
           </div>
         </header>
         <QmeFirmware version={library.firmware} presets={library.presets} />
-        {current && <StoredChain switches={live.slot === slot ? live.switches : undefined} bundled={catalog} preset={current} canLoad={!library.reading} load={() => setPending(slot)} />}
+        {current && (
+          <StoredChain library={library} switches={live.slot === slot ? live.switches : undefined} bundled={catalog} preset={current} canLoad={!library.reading} load={() => setPending(slot)} />
+        )}
         {current && (
           <QmeEffects
             key={`fx-${slot}`}

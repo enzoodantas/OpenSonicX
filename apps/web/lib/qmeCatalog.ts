@@ -1,8 +1,8 @@
 // QME-100 algorithm.xml layout per matribox-ii-mcp-server (MIT, see THIRD_PARTY_NOTICES.md).
-// Read display metadata only. The manufacturer catalog stays in the browser.
+// Read control metadata. The manufacturer catalog stays in the browser.
 import { QME100_BLOCKS } from '@pocket-master/core';
 
-type Parameter = { id: number; name: string; suffix: string; menu: Map<number, string> };
+export type Parameter = { range?: { min: number; max: number; step: number }; id: number; name: string; suffix: string; menu: Map<number, string> };
 export type QmeCatalog = Map<string, { name: string; controls: Parameter[] }>;
 
 function numberAttribute(element: Element, key: string) {
@@ -39,7 +39,11 @@ export function parseQmeCatalog(xml: string): QmeCatalog {
           const text = option.getAttribute('Name');
           if (option.tagName === 'Menu' && text && Number.isInteger(value)) menu.set(value, text);
         }
-        controls.push({ id, name: label, suffix: knob.getAttribute('Suffix') ?? '', menu });
+        const min = numberAttribute(knob, 'Dmin'),
+          max = numberAttribute(knob, 'Dmax'),
+          step = numberAttribute(knob, 'step');
+        const range = knob.tagName === 'Knob' && [min, max, step].every(Number.isFinite) && max > min && step > 0 ? { min, max, step } : undefined;
+        controls.push({ id, range, name: label, suffix: knob.getAttribute('Suffix') ?? '', menu });
       }
       catalog.set(`${block}:${code}`, { name, controls });
     }

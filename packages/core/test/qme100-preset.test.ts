@@ -3,7 +3,20 @@ import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import { expand, collapse } from '../src/frame.ts';
 import { QME130_EFFECTS, qmeEffect } from '../src/qme100-effects.ts';
-import { type QmeActivity, qmeNotifications, qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest, qmeVersionPages, qmeVersionRequest } from '../src/qme100-preset.ts';
+import {
+  type QmeActivity,
+  qmeParameterCopy,
+  qmeNotifications,
+  qmeEffectCopy,
+  parseQmePreset,
+  qmeLabel,
+  qmePages,
+  qmePrst,
+  qmeReader,
+  qmeReadRequest,
+  qmeVersionPages,
+  qmeVersionRequest,
+} from '../src/qme100-preset.ts';
 import type { MidiPort } from '../src/link.ts';
 
 function fixture() {
@@ -265,4 +278,56 @@ test('audition blocks old firmware, unknown model/slot, wrong acknowledgments an
   link.close();
   await assert.rejects(interrupted, /disconnected/);
   assert.equal(sent.length, 4);
+});
+
+test('parameter edits use storage ids, preserve opaque CAB words and reject invalid values', () => {
+  const original = parseQmePreset(fixture());
+  const edit = { block: 'AMP' as const, id: 0, min: 0, max: 100, step: 0.5, value: 48 };
+  const copy = qmeParameterCopy(original, [edit]);
+  const expected = fixture();
+  new DataView(expected.buffer).setFloat32(132 + 144, 48, true);
+  assert.deepEqual(copy.bytes, expected);
+  assert.deepEqual(original.bytes, fixture());
+  for (const value of [NaN, Infinity, -1, 101, 1.2]) assert.throws(() => qmeParameterCopy(original, [{ ...edit, value }]));
+  assert.throws(() => qmeParameterCopy(original, [{ ...edit, options: [0, 1] }]));
+  assert.throws(() => qmeParameterCopy(original, [{ ...edit, block: 'CAB', id: 2 }]));
+  assert.throws(() => qmeParameterCopy(original, [{ ...edit, id: 15 }]));
+});
+
+test('no parameter writes on unsupported firmware, stale data, inactive slot or changed live session', async () => {
+  let receive: Parameters<MidiPort['listen']>[0] = null;
+  let active = 196;
+  let writes = 0;
+  const link = qmeReader(
+    {
+      listen(fn) {
+        receive = fn;
+      },
+      send(bytes) {
+        if (bytes[8] === 17) {
+          const frames = bytes.length === 22 ? versionPages(3, 0) : pages();
+          if (bytes.length === 22) frames[0]!.set(expand([active]), 29);
+          for (const frame of frames) receive?.(frame);
+        } else {
+          writes++;
+          receive?.(bytes);
+        }
+      },
+    },
+    () => {},
+  );
+  const original = parseQmePreset(fixture());
+  const change = { block: 'AMP' as const, id: 0, min: 0, max: 100, step: 1, value: 55 };
+  await assert.rejects(link.saveParameters(original, [change]), /firmware/);
+  await link.version();
+  await assert.rejects(link.saveParameters(original, [change]), /inactive/);
+  active = 197;
+  await assert.rejects(link.saveParameters(qmeParameterCopy(original, [change]), [change]), /stale/);
+  assert.equal(writes, 0);
+  const send = await link.previewParameters(original);
+  const deliver = (frame: Uint8Array) => receive?.(frame);
+  deliver(notify(8, 16, 4, 0, 0, 0, 4, 0));
+  assert.throws(() => send(change), /inactive/);
+  assert.equal(writes, 1);
+  link.close();
 });

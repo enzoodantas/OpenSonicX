@@ -360,3 +360,29 @@
 .mb-pro button.pro-mode { left: 48%; top: 56%; width: 9%; }
 .mb-pro button.pro-pair { top: 81%; width: 6%; }
 .mb-pro button:is(.pro-mode,.pro-pair):hover { background: #25222080; }
+
+.qme-dials {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(112px,100%), 1fr));
+  gap: 6px; margin: 14px 0; --tint: var(--ws-amber);
+}
+.qme-control {
+  min-width: 0; display:grid; align-items:center; padding: 10px 5px; border-radius: 8px;
+  background: var(--ws-recess); box-shadow: inset 0 1px 3px #0003;
+}
+.qme-control:has(.is-dirty, [data-edited="true"]) { box-shadow: inset 0 -2px var(--ws-amber); }
+.qme-control .knob { position:relative; gap: 4px; }
+.qme-control .knob-label { text-align:center; color:var(--ws-ink); }
+.qme-control .knob-value {
+  font: 600 .9rem var(--font-readout-stack); background: transparent; min-height: 28px; color: var(--ws-amber);
+  padding: 2px 6px; border-color: transparent; text-align:center;
+}
+.qme-control .knob-input { max-width: 96px; border-color:var(--ws-amber); }
+.qme-control label { text-align:center; }
+.qme-control select { width:100%; font-size:.85rem; }
+.qme-edit-actions { gap:8px; justify-content:flex-start; }
+.qme-edit-actions button { font-size:.86rem; min-height:38px; }
+.qme .qme-save:enabled { background:#ffbb48; color:#232018; }
+.qme-edit .qme-save { margin-left:auto; }
+.qme-edit p[role=status] { font-size:.82rem; margin-top:8px; }
+.qme-edit .sheet .qme-row { margin-top:16px; }
+.qme-edit .sheet ul { margin:14px 0; padding-left:20px; line-height:1.6; }

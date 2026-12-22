@@ -155,15 +155,69 @@ export function qmeNotifications() {
   };
 }
 
+export type QmeParameterChange = {
+  block: QmePreset['chain'][number]['id'];
+  id: number;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  options?: number[];
+};
+
+// Only touch explicitly described float controls. Unused CAB words can contain arbitrary data.
+function parameterOffset(preset: QmePreset, change: QmeParameterChange) {
+  const { block, id, value, min, max, step, options } = change;
+  const index = QME100_BLOCKS.indexOf(block);
+  const original = preset.chain.find((b) => b.id === block)?.parameters[id];
+  if (index < 0 || !Number.isInteger(id) || id < 0 || id >= 15 || original == null || (block === 'CAB' && ![1, 5, 6].includes(id))) throw new Error('Unknown parameter');
+  if (
+    ![value, Math.fround(value), min, max, step].every(Number.isFinite) ||
+    step <= 0 ||
+    value < min ||
+    value > max ||
+    min >= max ||
+    (options ? !options.includes(value) : Math.abs((value - min) / step - Math.round((value - min) / step)) > 0.001)
+  )
+    throw new RangeError('Invalid parameter');
+  return 132 + index * 72 + id * 4;
+}
+
+export function qmeParameterCopy(preset: QmePreset, changes: readonly QmeParameterChange[]) {
+  const bytes = Uint8Array.from(preset.bytes);
+  const view = new DataView(bytes.buffer);
+  for (const change of changes) view.setFloat32(parameterOffset(preset, change), change.value, true);
+  return parseQmePreset(bytes);
+}
+
+// The device regenerates these padding bytes between reads, even without edits.
+function samePreset(a: QmePreset, b: QmePreset) {
+  return a.bytes.every((v, i) => v === b.bytes[i] || (i >= 22 && i < 28) || (i >= 44 && i < 100) || (i >= 106 && i < 108) || (i >= 1158 && (i - 1158) % 12 < 2));
+}
+
+function presetPackets(preset: QmePreset) {
+  const slot = preset.slot;
+  const payload = Uint8Array.of(0, 0, 4, 0, 1, 0, slot, 0, 1, 0, 4, 0, slot, 0, slot, 0, ...preset.bytes.subarray(8));
+  const frames: Uint8Array[] = [];
+  for (let i = 0; i < payload.length; i += 183) {
+    frames.push(Uint8Array.of(...PREFIX, 18, payload.length & 127, payload.length >> 7, i & 127, i >> 7, ...expand(payload.subarray(i, i + 183)), 247));
+  }
+  return frames;
+}
+
 /** One listener owns the port. A scan never overlaps two requests, even on cancellation. */
 export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void, onActivity?: (event: QmeActivity, frame?: Uint8Array) => void) {
   const decode = qmeNotifications();
+  let generation = 0;
   let closed = false;
   let detected: string | null = null;
   let pending: { receive: (bytes: Uint8Array) => void; cancel: () => void } | null = null;
   port.listen((bytes) => {
     if (closed) return;
-    if (onActivity) for (const event of decode(bytes)) onActivity(event, bytes);
+    for (const event of decode(bytes)) {
+      if (event.type === 'preset') generation++;
+      onActivity?.(event, bytes);
+    }
     if (bytes[0]! < 0xf0) onChannel(bytes);
     else pending?.receive(bytes);
   });
@@ -197,7 +251,7 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
   }
 
   // Both live selection and individual global settings use editor records.
-  // Never retry a state change or send a save/upload record.
+  // Preset uploads use their own multi-page framing.
   function editorRecord(payload: number[]) {
     return Uint8Array.of(...PREFIX, 0x12, payload.length, 0, 0, 0, ...expand(payload), 0xf7);
   }
@@ -205,8 +259,59 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
     if (detected !== '1.3.0') throw new Error('QME-100 firmware 1.3.0 required');
     return exchange(qmeVersionRequest(), recordPages(814, parseQmeGlobals));
   }
+  async function checkActive(original: QmePreset) {
+    if (detected !== '1.3.0') throw Error('Unsupported firmware');
+    const saved = await exchange(qmeReadRequest(original.slot), qmePages(original.slot));
+    if (!samePreset(original, saved)) throw Error('stale');
+    let active: number | undefined;
+    const version = await exchange(
+      qmeVersionRequest(),
+      qmeVersionPages((slot) => {
+        active = slot;
+      }),
+    );
+    if (version !== detected || active !== original.slot) throw Error('inactive');
+    return saved;
+  }
   return {
     globals,
+    async previewParameters(original: QmePreset) {
+      await checkActive(original);
+      const slot = original.slot;
+      const select = editorRecord([8, 16, 4, 0, 0, 0, slot, 0]);
+      await exchange(select, (frame) => (frame.length === select.length && select.every((v, i) => frame[i] === v) ? true : null));
+      const session = generation;
+      return (change: QmeParameterChange) => {
+        if (closed || pending || session !== generation) throw Error('inactive');
+        parameterOffset(original, change);
+        const index = QME100_BLOCKS.indexOf(change.block);
+        const data = new DataView(new ArrayBuffer(8));
+        data.setUint32(0, original.chain.find((b) => b.id === change.block)!.algorithm, true);
+        data.setFloat32(4, change.value, true);
+        // Firmware can suppress repeated parameter ACKs until SAVE. These are transient edits.
+        port.send(editorRecord([0, 0, 4, 0, 1, 0, slot, 0, 5, 0, 12, 0, index, change.id, 0, 0, ...new Uint8Array(data.buffer)]));
+      };
+    },
+    async saveParameters(original: QmePreset, changes: readonly QmeParameterChange[]) {
+      const saved = await checkActive(original);
+      const target = qmeParameterCopy(saved, changes);
+      if (samePreset(saved, target)) return saved;
+      generation++;
+      const frames = presetPackets(target);
+      const last = frames.pop()!;
+      for (const frame of frames) {
+        if (closed || pending) throw Error('disconnected');
+        port.send(frame);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const ack = editorRecord([16, 32, 4, 0, 0, 0, 0, 0]);
+      // A lost ACK can still mean a committed write. Never retry it. Verify by direct read.
+      await exchange(last, (frame) => (frame.length === ack.length && ack.every((v, i) => frame[i] === v) ? true : null)).catch(() => null);
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      const verified = await exchange(qmeReadRequest(saved.slot), qmePages(saved.slot));
+      if (!samePreset(target, verified)) throw Error('unverified');
+      return verified;
+    },
     async applyGlobals(original: QmeGlobals, draft: QmeGlobals) {
       const changes = qmeGlobalKeys.filter((key) => original[key] !== draft[key]).map((key) => ({ key, frame: editorRecord(qmeGlobalRecord(key, draft[key])) }));
       let current = await globals();

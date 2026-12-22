@@ -5,13 +5,14 @@ import { QME100_COUNT, qmeEffect, qmeLabel, qmePrst, type QmePreset, type QmeSwi
 import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
-import { readQmeCatalog, qmeDisplayValue, type QmeCatalog } from '@/lib/qmeCatalog';
+import { readQmeCatalog, type QmeCatalog } from '@/lib/qmeCatalog';
+import { QmeParameters } from './QmeParameters';
 import { ModuleIcon } from './ModuleIcon';
 
 type Library = ReturnType<typeof useQmeLibrary>;
 
 export function QmeLibrary({ library, selected, select, load }: { load: (slot: number, direct: boolean) => void; library: Library; selected: number; select: (slot: number | null) => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [direct, setDirect] = useState(false);
   const [search, setSearch] = useState('');
   const { presets, reading, failed, stop, scan } = library;
@@ -38,6 +39,7 @@ export function QmeLibrary({ library, selected, select, load }: { load: (slot: n
             reading
               ? stop
               : () => {
+                  if (full && library.drafts.size && !window.confirm(lang === 'pt' ? 'Ler novamente descarta os rascunhos locais. Continuar?' : 'Discard local drafts and scan again?')) return;
                   if (full) select(null);
                   void scan(full ? 0 : presets.length);
                 }
@@ -79,7 +81,10 @@ export function QmeLibrary({ library, selected, select, load }: { load: (slot: n
               }
             }}
           >
-            <code>{qmeLabel(p.slot)}</code>
+            <code>
+              {qmeLabel(p.slot)}
+              {library.drafts.has(p) && ' •'}
+            </code>
             <span>{p.name || '—'}</span>
           </button>
         ))}
@@ -106,12 +111,14 @@ const colors: Record<string, string> = {
 };
 
 export function StoredChain({
+  library,
   preset,
   load,
   canLoad,
   switches,
   bundled = null,
 }: {
+  library: Library;
   switches?: Partial<Record<QmeSwitch, boolean>>;
   bundled?: QmeCatalog | null;
   preset: QmePreset;
@@ -143,7 +150,7 @@ export function StoredChain({
     <section className="qme-saved">
       <div className="qme-row">
         <div>
-          <small>{t('qme.stored')}</small>
+          <small>{library.drafts.has(preset) ? t('qme.draft') : t('qme.stored')}</small>
           <h2>
             <code>{label}</code> {preset.name || '—'}
           </h2>
@@ -205,15 +212,10 @@ export function StoredChain({
         </button>
       </div>
       {invalid && <p role="alert">{t('qme.catalogError')}</p>}
-      {!!model?.controls.length && (
-        <dl className="qme-params">
-          {model.controls.map((control) => (
-            <div key={`${control.id}-${control.name}`}>
-              <dt>{control.name}</dt>
-              <dd>{qmeDisplayValue(control, selected.parameters[control.id])}</dd>
-            </div>
-          ))}
-        </dl>
+      {model?.controls.length || library.drafts.has(preset) ? (
+        <QmeParameters key={preset.slot} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} />
+      ) : (
+        <p>{catalog ? t('block.noParams') : t('qme.catalogHelp')}</p>
       )}
     </section>
   );

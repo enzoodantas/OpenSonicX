@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QME100_COUNT, qmeBootIdentity, qmeReader, collapse, toHex, type MidiPort, type QmeGlobals, type QmePreset, type QmeActivity, type QmeSwitch } from '@pocket-master/core';
+import {
+  QME100_COUNT,
+  qmeBootIdentity,
+  qmeReader,
+  collapse,
+  toHex,
+  type MidiPort,
+  type QmeGlobals,
+  type QmeParameterChange,
+  type QmePreset,
+  type QmeActivity,
+  type QmeSwitch,
+} from '@pocket-master/core';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -40,6 +52,16 @@ export function useQmeLibrary(port: MidiPort) {
       pulse: prev.pulse + (event.type === 'ctrl' ? 1 : 0),
     }));
   }, []);
+  const [drafts, setDrafts] = useState(new Map<QmePreset, (QmeParameterChange & { name: string; original: number })[]>());
+  useEffect(() => {
+    if (!drafts.size) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [drafts.size]);
   const [presets, setPresets] = useState<QmePreset[]>([]);
   const [firmware, setFirmware] = useState<string | null | undefined>(undefined);
   const [bootloader, setBootloader] = useState<ReturnType<typeof qmeBootIdentity> | 'unknown' | null>(null);
@@ -60,6 +82,7 @@ export function useQmeLibrary(port: MidiPort) {
     let slot = start;
     try {
       if (start === 0) {
+        setDrafts(new Map());
         setPresets([]);
         setFirmware(undefined);
         const version = await link.version().catch(() => null);
@@ -144,6 +167,21 @@ export function useQmeLibrary(port: MidiPort) {
     return edit ? link.applyGlobals(edit.original, edit.draft) : link.globals();
   }
 
+  async function previewParameters(preset: QmePreset) {
+    const link = reader.current;
+    if (!link || job.current || reading) throw Error('QME-100 unavailable');
+    return link.previewParameters(preset);
+  }
+  async function saveParameters(preset: QmePreset, changes: QmeParameterChange[]) {
+    const link = reader.current;
+    if (!link || job.current || reading) throw Error('QME-100 unavailable');
+    const saved = await link.saveParameters(preset, changes);
+    if (reader.current !== link) throw Error('disconnected');
+    setPresets((list) => list.map((p) => (p.slot === saved.slot ? saved : p)));
+    setLive((prev) => (prev.slot === saved.slot ? { ...initial, slot: saved.slot } : prev));
+    return saved;
+  }
+
   function clearSent() {
     setLive((prev) => ({ ...prev, sent: {} }));
   }
@@ -158,5 +196,23 @@ export function useQmeLibrary(port: MidiPort) {
         last: prev.last?.type === 'switch' && prev.last.control === event.control ? null : prev.last,
       }));
   }
-  return { globals, live, clearSent, commandSent, audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  return {
+    drafts,
+    setDrafts,
+    previewParameters,
+    saveParameters,
+    globals,
+    live,
+    clearSent,
+    commandSent,
+    audition,
+    bootloader,
+    firmware,
+    presets,
+    reading,
+    failed,
+    received,
+    stop: () => job.current?.abort(),
+    scan,
+  };
 }

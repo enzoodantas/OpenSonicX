@@ -247,7 +247,7 @@ It is under this license:
 
 ## Matribox II preset protocol
 
-The QME-100 reader, block layout, live model selection and .prst export in `packages/core/src/qme100-preset.ts`
+The QME-100 reader, block layout, live model and parameter updates, preset upload and .prst export in `packages/core/src/qme100-preset.ts`
 and the optional catalog reader in `apps/web/lib/qmeCatalog.ts`
 adapt the protocol documented and implemented by Phellipe Andrade in
 [matribox-ii-mcp-server](https://github.com/phellipeandrade/matribox-ii-mcp-server/tree/3611259fc2d0702b90c9cd2fa6b5a4df8acc0b56).
