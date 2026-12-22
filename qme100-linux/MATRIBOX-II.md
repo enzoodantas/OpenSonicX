@@ -62,7 +62,7 @@ A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador fi
 
 ## Verificação local e simulação
 
-**A leitura da versão foi validada em uma QME-100 física com 1.2.1. A transferência de firmware foi simulada.** O painel e a ferramenta de terminal não colocam a unidade em modo de atualização nem gravam firmware.
+**A leitura da versão foi validada por USB com 1.2.1 e 1.3.0.** O painel e o diagnóstico `firmware.mts` simulam a transferência. O [cliente nativo](NATIVO.md) é separado e foi usado na atualização física.
 
 1. Abra o HTML portátil e expanda **Firmware · Offline**, ou conecte a pedaleira e abra **Firmware · USB**. Selecione o `.bin` oficial da versão 1.3.0. O arquivo permanece no computador.
 2. Com a pedaleira conectada, espere a leitura de 198 posições. Selecione o backup `Matribox-II-198.json` já salvo ou baixe uma cópia pelo botão **Backup**. Se o arquivo estiver em um ZIP, extraia o JSON primeiro.
@@ -71,9 +71,9 @@ A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador fi
 
 ### Como a versão é lida
 
-Na conexão e a cada leitura completa, o editor solicita o registro `0x1006` por SysEx. A unidade testada devolveu cinco páginas, com 814 bytes de dados após remontagem. O primeiro registro começa com `07 10 4C 00 01 02 01 00`. Os dados de versão coincidiram com **1.2.1** no visor. Uma resposta incompleta, duplicada ou com formato desconhecido não libera o teste ao vivo. Os demais ajustes do registro são descartados.
+Na conexão e a cada leitura completa, o editor solicita o registro `0x1006` por SysEx. A unidade devolveu cinco páginas, com 814 bytes após remontagem. O registro começa com `07 10 4C 00` seguido dos bytes de revisão, versão menor, versão maior e zero. A versão 1.2.1 retornou `01 02 01 00` e a versão 1.3.0 retornou `00 03 01 00`. Uma resposta incompleta, duplicada ou com formato desconhecido não libera o teste ao vivo. Os demais ajustes do registro são descartados.
 
-Em 22/12/2026, um teste no Chrome permitiu somente a consulta de versão e as 198 leituras de presets. As 199 mensagens foram suficientes para confirmar a versão e comparar o backup. O teste de 1.3.0 conectado usa uma porta MIDI simulada.
+Nos testes físicos no Chrome com as duas versões, permitimos somente a consulta de versão e as 198 leituras de presets. Em 1.3.0, o editor mostrou os seis modelos novos e confirmou que a biblioteca correspondia ao backup anterior. O teste de troca de efeito usou uma porta simulada.
 
 ### Teste físico do bootloader no Linux
 
@@ -140,7 +140,7 @@ O [guia do cliente ALSA](NATIVO.md) explica a leitura nativa, o ensaio com e sem
 
 ### O que falta validar no hardware
 
-Ainda precisamos conferir como a QME-100 física responde à seleção de seção, aos cabeçalhos, a cada pacote e aos comandos finais de uma transferência oficial. A simulação aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. Antes de liberar gravação real, também é preciso confirmar um método de recuperação em caso de interrupção e verificar a versão e os presets depois do reinício.
+O cliente nativo completou uma atualização física de 1.2.1 para 1.3.0. Veja os [resultados da instalação](NATIVO.md#instalação-física-em-22122026). A recusa e a perda de resposta durante a gravação foram testadas apenas no laboratório virtual. O cliente aceita até três reenvios após recusa explícita de um pacote de dados. Não há reenvio automático por silêncio. A recuperação de uma gravação parcial continua sem validação.
 
 ## Atualização da pedaleira
 

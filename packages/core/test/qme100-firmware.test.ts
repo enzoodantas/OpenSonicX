@@ -303,3 +303,24 @@ test('QME-100 1.3.0 host bytes match the Matribox II 1.3.1 editor capture', { sk
   assert.equal(count, 30279);
   assert.equal(hash.digest('hex'), 'a4f011899d49af637f6db8e37e9b1c0a309137d1f1f52f4425cf99f78c01a4bb');
 });
+
+test('QME-100 V1.0.0 echoes the exact section but an echo cannot approve a header or data', () => {
+  const echo = Buffer.from('f07e487f00f7', 'hex');
+  function select() {
+    const seq = transfer();
+    seq.next();
+    const location = seq.next(hello()).value;
+    assert.ok(location && echo.equals(location));
+    return seq;
+  }
+  assert.throws(() => select().next(frame(127, 1)), /acknowledged/);
+  const a = select();
+  const header = a.next(echo).value;
+  assert.ok(header && header[3] === 2);
+  assert.throws(() => a.next(header), /acknowledged/);
+  const b = select();
+  b.next(echo);
+  const packet = b.next(ack).value;
+  assert.ok(packet && packet[3] === 4);
+  assert.throws(() => b.next(packet), /acknowledged/);
+});

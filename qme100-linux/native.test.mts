@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { qmeVirtualBootloader } from '../packages/core/src/qme100-bootloader.ts';
 import { verifyQmeFirmware } from '../packages/core/src/qme100-firmware.ts';
 import type { QmePreset } from '../packages/core/src/qme100-preset.ts';
 import { roundTrip } from './connection.mts';
@@ -147,4 +148,29 @@ test('native sender matches the private 1.3.1 editor trace on every transaction'
   };
   assert.deepEqual(await transfer(image, port, () => {}), { done: 30264, retries: 0 });
   assert.equal(cursor, trace.length);
+});
+
+test('physical profile echoes all four location IDs and returns a 21-byte MCU frame', { skip: !process.env.QME_FIRMWARE }, async () => {
+  const image = await verifyQmeFirmware(readFileSync(process.env.QME_FIRMWARE!));
+  const receiver = qmeVirtualBootloader(image.bytes, image.sections);
+  const sections: number[] = [];
+  const port = {
+    async exchange(frame: Uint8Array) {
+      const reply = receiver.receive(frame);
+      assert.ok(reply);
+      if (frame[3] === 127) {
+        sections.push(frame[4]!);
+        return frame.slice();
+      }
+      // Match the measured size, using only dummy MCU bytes.
+      if (frame[3] === 7) return Uint8Array.of(240, 126, 72, 7, ...new Uint8Array(16), 247);
+      return reply;
+    },
+    restart(frame: Uint8Array) {
+      receiver.receive(frame);
+    },
+  };
+  assert.deepEqual(await transfer(image, port, () => {}), { done: 30264, retries: 0 });
+  assert.deepEqual(sections, [0, 1, 2, 16]);
+  assert.equal(receiver.status().phase, 'complete');
 });

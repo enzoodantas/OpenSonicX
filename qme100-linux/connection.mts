@@ -33,9 +33,22 @@ export async function enterBoot(device: Device) {
 export function bootPort(device: Device) {
   if (device.mode !== 'boot') throw new Error('Exige USB 84ef:0281.');
   const midi = openMidi(device);
+  let accepted = 0;
   const transport: Transport = {
-    exchange(frame, timeout) {
-      return midi.request(frame, (msg) => msg, timeout);
+    async exchange(frame, timeout) {
+      const response = await midi.request(frame, (msg) => msg, timeout);
+      // Report control responses without exposing firmware bytes or MCU IDs.
+      if (frame[3] === 7) {
+        console.log('MCU · tamanho da resposta', response.length);
+      } else if (frame[3] !== 1) {
+        const code = response[3];
+        const status = response[4];
+        if (frame[3] !== 4 || code !== 3 || status !== 127 || response.length !== 6 || !accepted) {
+          console.log('USB · comando', frame[3], '· resposta', code, '· estado', status, '· bytes', response.length);
+        }
+        if (frame[3] === 4 && code === 3 && status === 127) accepted++;
+      }
+      return response;
     },
     restart(frame) {
       midi.check();

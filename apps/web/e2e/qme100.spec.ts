@@ -7,7 +7,7 @@ const bootQuery = [240, 126, 72, 1, 247];
 
 function versionPages(minor: number, patch: number) {
   const data = new Uint8Array(814);
-  data.set([7, 16, 76, 0, 1, minor, patch, 0]);
+  data.set([7, 16, 76, 0, patch, minor, 1, 0]);
   return Array.from({ length: 5 }, (_, i) => {
     const start = i * 185;
     return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 46, 6, start % 128, start >> 7, ...expand(data.subarray(start, start + 185)), 247);

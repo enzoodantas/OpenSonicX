@@ -1,9 +1,8 @@
 /**
  * Experimental QME-100 transfer model. No port access. Only the loopback
  * simulator and read-only identity parser are exposed by the editor.
- * Identity and return without a transfer were verified on a real QME-100.
- * The Windows editor's transmitted bytes were checked against a simulated
- * device. Physical flash responses and recovery remain unverified.
+ * One physical QME-100 completed 1.2.1 to 1.3.0 using the Linux CLI.
+ * Recovery from a partial write and physical NAKs remain unverified.
  * See THIRD_PARTY_NOTICES.md for the related Matribox Studio Pro protocol.
  */
 import { collapse, expand } from './frame.ts';
@@ -55,7 +54,9 @@ function packet(data: Uint8Array, size: number, index: number) {
 function* acknowledged(frame: Uint8Array, retries = 0): Generator<Uint8Array, void, Uint8Array> {
   for (;;) {
     const response = yield frame;
-    if (equal(response, ack)) return;
+    // USB 84ef:0281 echoes the selected location verbatim. Accept an
+    // echo only for this command, including the exact requested section ID.
+    if (equal(response, ack) || (frame[3] === 127 && equal(response, frame))) return;
     if (!equal(response, nak) || retries-- <= 0) throw new Error('Transfer not acknowledged');
   }
 }

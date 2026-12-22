@@ -2,7 +2,7 @@
 
 O cliente de terminal usa Node.js 22.18 ou superior e a porta MIDI bruta do ALSA. A interface web e o HTML portátil continuam sem acesso à gravação de firmware.
 
-**A gravação é experimental.** Na unidade física, testamos leitura, entrada no bootloader, identidade e retorno ao firmware 1.2.1. Os testes de transmissão da imagem inteira usaram um receptor virtual. Ainda faltam as respostas de escrita da unidade física e um procedimento confirmado de recuperação após interrupção. Uma falha pode impedir a inicialização da pedaleira.
+**A gravação é experimental.** Uma Matribox II física passou da versão 1.2.1 para 1.3.0 com este cliente. A recuperação após interrupção durante a escrita continua sem validação. Uma falha pode impedir a inicialização da pedaleira.
 
 ## Verificar o arquivo e a conexão
 
@@ -35,6 +35,16 @@ node qme100-linux/atualizar.mts ciclo "$FW" "$BACKUP"
 A versão inicial exigida é 1.2.1. O programa valida a imagem e a biblioteca, executa o ensaio offline e pede a entrada em modo de atualização. Exige a mesma porta física e um endereço USB novo. No bootloader, envia somente a consulta de identidade e o pedido de retorno após conferir o perfil. Em seguida, lê a versão e compara novamente os 198 presets.
 
 Em 22/12/2026, o ciclo físico passou por `84ef:0280`, `84ef:0281` e `84ef:0280`. O bootloader informou QME-100 V1.0.0 e 180 bytes por pacote. O aplicativo voltou a informar 1.2.1. Nomes, ordem e dados dos 12 blocos dos 198 presets coincidiram com o backup antes e depois do ciclo.
+
+## Instalação física em 22/12/2026
+
+O primeiro ensaio de instalação parou na seleção da seção MCU, antes de enviar o cabeçalho ou qualquer pacote de firmware. O bootloader V1.0.0 devolveu a própria seleção. Após confirmar o comportamento e retornar ao modo normal, o cliente passou a aceitar o eco somente para a seção solicitada.
+
+Na execução seguinte, a QME-100 confirmou os 30.264 pacotes, sem recusas. O programa registrou os ecos das seções 0, 1, 2 e 16, confirmações de cabeçalho, dados e encerramento, e uma resposta de 21 bytes à consulta final da MCU. A pedaleira reiniciou com o identificador USB de aplicação.
+
+A primeira verificação após o reinício falhou porque o leitor interpretava os bytes de versão em ordem inversa. O registro `0x1007` traz `00 03 01 00` para 1.3.0. A versão anterior, `01 02 01 00`, mascarava o erro. Após corrigir o leitor, repetimos apenas as consultas. O cliente nativo e o Chrome confirmaram 1.3.0 e os 198 presets sem diferenças nos campos comparados.
+
+Se o envio terminar e apenas a leitura posterior falhar, confira o visor e repita a verificação com `checar.mts`. Não repita a instalação por causa de uma falha de leitura.
 
 ## Limites da gravação experimental
 

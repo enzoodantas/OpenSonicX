@@ -92,8 +92,10 @@ export function qmeVersionRequest() {
 
 export function qmeVersionPages() {
   return recordPages(814, (data) => {
-    if (![7, 16, 76, 0].every((b, i) => data[i] === b) || !data[4] || data[7] !== 0) throw new Error('Unknown QME-100 version record');
-    return data.subarray(4, 7).join('.');
+    if (![7, 16, 76, 0].every((b, i) => data[i] === b) || !data[6] || data[7] !== 0) throw new Error('Unknown QME-100 version record');
+    // The version field is little-endian. 1.2.1 hides this ordering, but
+    // physical firmware 1.3.0 reports 00 03 01 00 in the same record.
+    return [data[6], data[5], data[4]].join('.');
   });
 }
 

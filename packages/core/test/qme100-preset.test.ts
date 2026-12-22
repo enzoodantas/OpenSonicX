@@ -23,7 +23,7 @@ function fixture() {
 
 function versionPages(minor: number, patch: number) {
   const data = new Uint8Array(814);
-  data.set([7, 16, 76, 0, 1, minor, patch, 0]);
+  data.set([7, 16, 76, 0, patch, minor, 1, 0]);
   return Array.from({ length: 5 }, (_, i) => {
     const start = i * 185;
     return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, 46, 6, start % 128, start >> 7, ...expand(data.subarray(start, start + 185)), 247);
@@ -154,6 +154,9 @@ test('0x1006 identifies app firmware only with all system pages and a matching 0
   const accept = qmeVersionPages();
   assert.equal(accept(pages()[0]!), null);
   assert.deepEqual(frames.reverse().map(accept), [null, null, null, null, '1.2.1']);
+  const physical = versionPages(3, 0);
+  assert.deepEqual(collapse(physical[0]!.subarray(13, 29)), Uint8Array.of(7, 16, 76, 0, 0, 3, 1, 0));
+  assert.equal(physical.map(qmeVersionPages()).at(-1), '1.3.0');
   const invalid = versionPages(3, 0);
   invalid[0]![14] = 8;
   assert.throws(() => invalid.map(qmeVersionPages()), /Unknown/);

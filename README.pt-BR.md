@@ -24,17 +24,17 @@ Abra **`dist/Matribox-II.html`** no Chrome e clique em **Conectar MIDI**. Para u
 
 ### Firmware da QME-100 no Linux
 
-O painel **Firmware · USB** consulta a versão instalada. Testamos a leitura com uma Matribox II 1.2.1. Abra o painel e escolha o [arquivo original da Sonicake](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) `QME-100_FW_USB_V1.3.0.bin`. O editor confere o modelo, os tamanhos, os CRCs e o SHA-256, depois simula a transferência em memória. No HTML portátil, **Firmware · Offline** também funciona sem cabo.
+O painel **Firmware · USB** consulta a versão instalada. Testamos a leitura com uma Matribox II nas versões 1.2.1 e 1.3.0. Abra o painel e escolha o [arquivo original da Sonicake](https://www.sonicake.com/pages/matribox-ii-firmware-software-download) `QME-100_FW_USB_V1.3.0.bin`. O editor confere o modelo, os tamanhos, os CRCs e o SHA-256, depois simula a transferência em memória. No HTML portátil, **Firmware · Offline** também funciona sem cabo.
 
 Depois de ler as 198 posições, abra `Matribox-II-198.json` no mesmo painel para conferir a cópia com os presets da pedaleira. O JSON não inclui IRs nem capturas NAM.
 
 ![Conferência do firmware 1.3.0 e dos 198 presets em uma Matribox II 1.2.1](docs/media/qme100-firmware.png)
 
-**A simulação não instala o firmware.** Em uma QME-100 física, confirmamos a entrada no bootloader V1.0.0 e a volta ao firmware 1.2.1 sem gravar dados. O bootloader informou 180 bytes por pacote. A simulação usa esse valor e prepara 30.264 pacotes para a versão 1.3.0. A gravação e a recuperação após falha continuam sem validação. Veja os [testes, limites e comandos para o terminal](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
+**A simulação não instala o firmware.** Ela usa os 180 bytes por pacote informados pelo bootloader V1.0.0 e prepara 30.264 pacotes para a versão 1.3.0. Veja os [testes e comandos de diagnóstico](qme100-linux/MATRIBOX-II.md#verificação-local-e-simulação).
 
 Em uma máquina virtual Linux isolada, o editor oficial 1.3.1 rodou pelo Wine e enviou 30.279 comandos à [Matribox II virtual](qme100-linux/virtual/README.md). Todos coincidiram com o nosso modelo, inclusive as quatro seções e o pedido de reinício. As respostas foram simuladas. Algumas tentativas pararam no meio da transmissão. O teste não comprova que seja seguro atualizar a pedaleira pelo Wine.
 
-O [cliente nativo para Linux](qme100-linux/NATIVO.md) confere a imagem e os 198 presets e permite testar a entrada e a saída do modo de atualização. A unidade física voltou à versão 1.2.1 com os 198 presets conferidos. A gravação e a recuperação continuam sem validação física.
+O [cliente nativo para Linux](qme100-linux/NATIVO.md) completou uma atualização física de 1.2.1 para 1.3.0. Depois do reinício, o cliente e o HTML portátil confirmaram 1.3.0 por USB e conferiram os 198 presets com o backup. A gravação continua experimental. A recuperação após interrupção não foi testada.
 
 ### Efeitos do firmware 1.3.0
 

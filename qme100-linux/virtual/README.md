@@ -22,7 +22,7 @@ O editor recomeçou a sondagem de conexão cerca de 15 segundos após o comando 
 - **Silêncio** no pacote 129 interrompeu o fluxo. Não houve reenvio durante a observação. O limite de 45 segundos do receptor é uma escolha local.
 - **Recusa contínua** produziu 1.455 recusas consecutivas do mesmo pacote até a interrupção manual do ensaio inicial. Por isso, o receptor de laboratório encerra esse cenário após 16 recusas. O simulador de envio do OpenSonicX mantém seu limite de três reenvios. Nenhum desses dois limites foi atribuído à Sonicake.
 
-O lado do editor foi observado. O estado inicial de modo de atualização, os ACKs, os NAKs e os dados da MCU são respostas simuladas. Faltam a confirmação das respostas reais de gravação, uma forma de recuperação após interrupção e a verificação dos dados depois da instalação. **Este ensaio não valida atualização pelo Wine em uma unidade física.**
+O estado inicial, os ACKs, os NAKs e os dados da MCU neste laboratório são simulados. A [instalação física posterior pelo cliente nativo](../NATIVO.md) revelou duas diferenças. A unidade ecoou a seleção da seção e respondeu à consulta de MCU com 21 bytes de quadro, em vez dos 29 simulados. As mensagens enviadas pelo editor continuaram iguais. A recuperação após uma interrupção de gravação continua sem validação. **Este ensaio não valida atualização pelo Wine em uma unidade física.**
 
 ## Como conferir sem máquina virtual
 
