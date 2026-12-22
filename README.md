@@ -30,11 +30,13 @@ The EXP indicator lights during movement. The Pro sends a motion notice without 
 ### Matribox II · QME-100
 
 1. Connect by USB. Set **GLOBAL → USB Audio → 6-in/4-out** and **MIDI In Source → USB Only** or **Mixed**. Allow MIDI with SysEx in the browser.
-2. The panel reads **01A–66C** without switching sounds. Filter by name or slot and inspect a block in the stored chain. Optionally open your own Matribox II `algorithm.xml` for model and parameter names. The file stays local.
+2. The panel reads **01A–66C** without switching sounds. Filter by name or slot. If you don't see model names under FX1, AMP, NR and the other blocks, click **Open algorithm.xml** and choose the Matribox II editor's catalog. The browser keeps a local copy for future sessions.
 3. Export one `.prst` or download all 198 as a JSON archive. This experimental export excludes IR and NAM files. Keep a separate official backup until restore has been verified.
 4. Select **Input Ch (USB)** to enable live MIDI controls for the current sound. Click once to preview. **Double-click** or press **Enter** to load and choose the USB MIDI channel in the confirmation dialog. Enable **Skip confirmation this session** for direct switching between presets. Save edits on the pedal first, as switching discards unsaved changes.
-5. Select a block and open the original `algorithm.xml` if the catalog is missing. Drag a knob vertically, use the wheel or click the number to type. Hold Shift for precision. Double-click a knob to reset it. A dot marks presets with local drafts. **Export draft** includes edits. **Export preset** keeps the saved version.
+5. Click a block in the chain to see its knobs below. Drag a knob vertically, use the wheel or click the number to type. Hold Shift for precision. Double-click a knob to reset it. A dot marks presets with local drafts. **Export draft** includes edits. **Export preset** keeps the saved version. The On/Off buttons under **Effect switches** control the active preset on the pedal even while you preview a different one.
 6. With firmware 1.3.0 and the preset active, **Listen live** reloads the saved sound and sends temporary adjustments. Start at low volume. **Save to pedal** writes the draft over the stored preset even when live preview is paused. Review the destination and changes before confirming. The editor downloads a backup, checks for external changes and verifies the write over USB. Unsaved pedal-only edits can be lost. Save or export drafts before disconnecting. Automatic restore is still pending.
+
+To preload the catalog on a personal development server, set `QME_CATALOG="/absolute/path/to/algorithm.xml"` in `apps/web/.env.development.local` and restart `npm run dev`. Anyone who can reach that server receives the catalog. Use this option only in a private environment. Production web builds exclude the file.
 
 ### QME-100 firmware on Linux
 
