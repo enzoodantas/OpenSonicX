@@ -44,6 +44,7 @@ export function QmeEffects({ preset, ready, firmware, audition }: Props) {
         <h2>{t('qme.fx')} · 1.3.0</h2>
         <small>QME-100</small>
       </div>
+      <p className="qme-fx-intro">{t('qme.fxIntro')}</p>
       <div className="qme-models">
         {QME130_EFFECTS.map((fx) => (
           <button

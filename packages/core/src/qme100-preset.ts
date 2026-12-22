@@ -4,7 +4,7 @@
  * These are direct reads. Selecting a slot is a separate MIDI action.
  */
 import { expand, collapse } from './frame.ts';
-import { QME100_BANKS, QME100_SLOTS, qme100Message } from './qme100.ts';
+import { QME100_BANKS, QME100_SLOTS, QME100_SWITCHES, qme100Message } from './qme100.ts';
 import { qmeTarget } from './qme100-effects.ts';
 import type { MidiPort } from './link.ts';
 
@@ -90,21 +90,72 @@ export function qmeVersionRequest() {
   return Uint8Array.of(...PREFIX, 0x11, 4, 0, 0, 0, ...expand([6, 16, 0, 0]), 0xf7);
 }
 
-export function qmeVersionPages() {
+export function qmeVersionPages(onSlot?: (slot: number) => void) {
   return recordPages(814, (data) => {
     if (![7, 16, 76, 0].every((b, i) => data[i] === b) || !data[6] || data[7] !== 0) throw new Error('Unknown QME-100 version record');
     // The version field is little-endian. 1.2.1 hides this ordering, but
     // physical firmware 1.3.0 reports 00 03 01 00 in the same record.
+    const slot = data[8]! + (data[9]! << 8);
+    if (slot < QME100_COUNT) onSlot?.(slot);
     return [data[6], data[5], data[4]].join('.');
   });
 }
 
+type Effect = (typeof QME100_BLOCKS)[number];
+export type QmeSwitch = Effect | 'tuner';
+export type QmeActivity = { type: 'preset'; slot: number } | { type: 'switch'; control: QmeSwitch; on: boolean } | { type: 'ctrl'; index: number };
+
+const switches = Object.entries(QME100_SWITCHES) as [QmeSwitch, number][];
+
+// A notification can arrive between pages of a preset. Do not feed effect
+// changes into the library snapshot or assume that CTRL has a fixed mapping.
+export function qmeNotifications() {
+  const banks = new Map<number, number>();
+  return (bytes: Uint8Array): QmeActivity[] => {
+    const status = bytes[0]!;
+    const channel = status & 15;
+    const a = bytes[1]!,
+      b = bytes[2]!;
+    if ((status & 240) === 0xb0 && bytes.length === 3 && a < 128 && b < 128) {
+      if (a === 0) banks.set(channel, b);
+      const control = switches.find(([, cc]) => cc === a)?.[0];
+      if (control) return [{ type: 'switch', control, on: b >= 64 }];
+      if (a >= 71 && a <= 73 && b > 0) return [{ type: 'ctrl', index: a - 70 }];
+      return [];
+    }
+    if ((status & 240) === 0xc0 && bytes.length === 2 && a < 126) {
+      const slot = (banks.get(channel) ?? 0) * 126 + a;
+      return slot < QME100_COUNT ? [{ type: 'preset', slot }] : [];
+    }
+    if (!PREFIX.every((n, i) => bytes[i] === n) || bytes[8] !== 18 || bytes[10] !== 0 || bytes[11] !== 0 || bytes[12] !== 0 || bytes.at(-1) !== 247 || bytes.length !== 14 + bytes[9]! * 2) return [];
+    const payload = bytes.subarray(13, -1);
+    if (payload.some((n) => n > 15)) return [];
+    const record = collapse(payload);
+    if (record.length === 8 && record[0] === 8 && record[1] === 16 && record[2] === 4 && record[3] === 0 && !record[4] && !record[5] && record[6]! < QME100_COUNT && !record[7])
+      return [{ type: 'preset', slot: record[6]! }];
+    // Firmware 1.3.0 sends a separate CTRL notification after the block
+    // updates. Both the on and off transitions represent a physical press.
+    if (record.length === 12 && record[0] === 15 && record[1] === 0 && record[2] === 8 && record[3] === 0 && record[4]! < 3 && record[5]! <= 1) return [{ type: 'ctrl', index: record[4]! + 1 }];
+    const events: QmeActivity[] = [];
+    for (let offset = 0; offset < record.length; offset += 8) {
+      const block = QME100_BLOCKS[record[offset + 4]!];
+      const flag = record[offset + 5]!;
+      if (offset + 8 > record.length || record[offset] !== 21 || record[offset + 1] !== 0 || record[offset + 2] !== 4 || record[offset + 3] !== 0 || !block || flag > 1) return [];
+      events.push({ type: 'switch', control: block, on: flag === 1 });
+    }
+    return events;
+  };
+}
+
 /** One listener owns the port. A scan never overlaps two requests, even on cancellation. */
-export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void) {
+export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void, onActivity?: (event: QmeActivity, frame?: Uint8Array) => void) {
+  const decode = qmeNotifications();
   let closed = false;
   let detected: string | null = null;
   let pending: { receive: (bytes: Uint8Array) => void; cancel: () => void } | null = null;
   port.listen((bytes) => {
+    if (closed) return;
+    if (onActivity) for (const event of decode(bytes)) onActivity(event, bytes);
     if (bytes[0]! < 0xf0) onChannel(bytes);
     else pending?.receive(bytes);
   });
@@ -145,7 +196,10 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
   return {
     async version() {
       detected = null;
-      detected = await exchange(qmeVersionRequest(), qmeVersionPages());
+      detected = await exchange(
+        qmeVersionRequest(),
+        qmeVersionPages((slot) => onActivity?.({ type: 'preset', slot })),
+      );
       return detected;
     },
     // The bootloader keeps the same MIDI name. This is the only bootloader

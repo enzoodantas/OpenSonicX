@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { QME100_COUNT, qmeEffect, qmeLabel, qmePrst, type QmePreset } from '@pocket-master/core';
+import { QME100_COUNT, qmeEffect, qmeLabel, qmePrst, type QmePreset, type QmeSwitch } from '@pocket-master/core';
 import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
@@ -10,7 +10,7 @@ import { ModuleIcon } from './ModuleIcon';
 
 type Library = ReturnType<typeof useQmeLibrary>;
 
-export function QmeLibrary({ library, selected, select }: { library: Library; selected: number; select: (slot: number) => void }) {
+export function QmeLibrary({ library, selected, select }: { library: Library; selected: number; select: (slot: number | null) => void }) {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const { presets, reading, failed, stop, scan } = library;
@@ -37,7 +37,7 @@ export function QmeLibrary({ library, selected, select }: { library: Library; se
             reading
               ? stop
               : () => {
-                  if (full) select(0);
+                  if (full) select(null);
                   void scan(full ? 0 : presets.length);
                 }
           }
@@ -81,7 +81,19 @@ const colors: Record<string, string> = {
   VOL: '#b2bbc9',
 };
 
-export function StoredChain({ preset, load, canLoad, bundled = null }: { bundled?: QmeCatalog | null; preset: QmePreset; load: () => void; canLoad: boolean }) {
+export function StoredChain({
+  preset,
+  load,
+  canLoad,
+  switches,
+  bundled = null,
+}: {
+  switches?: Partial<Record<QmeSwitch, boolean>>;
+  bundled?: QmeCatalog | null;
+  preset: QmePreset;
+  load: () => void;
+  canLoad: boolean;
+}) {
   const { t } = useI18n();
   const [block, setBlock] = useState('AMP');
   const [catalog, setCatalog] = useState<QmeCatalog | null>(bundled);
@@ -96,6 +108,7 @@ export function StoredChain({ preset, load, canLoad, bundled = null }: { bundled
     }
   }
   const selected = preset.chain.find((b) => b.id === block)!;
+  const selectedEnabled = switches?.[selected.id] ?? selected.enabled;
   const model = catalog?.get(`${selected.id}:${selected.algorithm}`) ?? qmeEffect(selected.id, selected.algorithm);
   const label = qmeLabel(preset.slot);
   function saveFile() {
@@ -121,25 +134,31 @@ export function StoredChain({ preset, load, canLoad, bundled = null }: { bundled
         </div>
       </div>
       <div className="qme-chain">
-        {preset.chain.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            aria-pressed={b.id === block}
-            className={b.enabled ? 'enabled' : ''}
-            aria-label={`${b.id} ${t(b.enabled ? 'block.on' : 'block.off')}`}
-            onClick={() => setBlock(b.id)}
-          >
-            <span style={{ color: colors[b.id] }}>
-              <ModuleIcon blockKey={icons[b.id] ?? b.id.toLowerCase()} size={35} />
-            </span>
-            {b.id}
-          </button>
-        ))}
+        {preset.chain.map((b) => {
+          const live = switches?.[b.id];
+          const enabled = live ?? b.enabled;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={b.id === block}
+              className={enabled ? 'enabled' : ''}
+              data-live={live !== undefined}
+              aria-label={`${b.id} ${t(enabled ? 'block.on' : 'block.off')}`}
+              onClick={() => setBlock(b.id)}
+            >
+              <span style={{ color: colors[b.id] }}>
+                <ModuleIcon blockKey={icons[b.id] ?? b.id.toLowerCase()} size={35} />
+              </span>
+              {b.id}
+            </button>
+          );
+        })}
       </div>
       <div className="qme-row qme-detail">
         <b>
-          {selected.id} · {t(selected.enabled ? 'block.on' : 'block.off')}
+          {switches?.[selected.id] !== undefined && `${t('qme.live')} · `}
+          {selected.id} · {t(selectedEnabled ? 'block.on' : 'block.off')}
         </b>
         <code>
           {model?.name ?? t('qme.algorithm')} · 0x{selected.algorithm.toString(16).padStart(8, '0').toUpperCase()}

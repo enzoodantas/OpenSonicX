@@ -207,3 +207,32 @@
   .qme-parts { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .qme-firmware summary span { display: block; margin: 4px 0 0 18px; }
 }
+
+.qme .qme-fx p.qme-fx-intro { margin: 6px 0 12px; line-height: 1.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .qme-body[data-home="true"] { transition: transform 680ms cubic-bezier(.22,.65,.22,1); }
+}
+
+.qme-live { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 0; min-height:26px; }
+.qme-live span { color:var(--ws-ink-2); font: .85rem var(--font-readout-stack); }
+.qme-live strong { border-radius:5px; padding:4px 8px; background:var(--ws-recess); color:var(--ws-green); font-size:.8rem; }
+.qme-live strong[data-on="false"] { color:var(--ws-amber); }
+.qme-chain button[data-live="true"] { border-color:var(--ws-green); }
+.qme-chain button[data-live="true"]:not(.enabled) { border-color:var(--ws-ink-2); }
+.qme-keys i[data-on="true"] { border-color:#5dffbc; box-shadow:0 -.35cqw 1cqw #5dffbcaa; color:#fff; }
+.qme-keys i[data-on="false"] { border-color:#262b31; color:#c6c8ca; }
+@media (prefers-reduced-motion: no-preference) {
+  .qme-foot i.qme-press::before { animation:qme-press 320ms ease-out; }
+  .qme-foot i.qme-press::after { animation:qme-glow 540ms ease-out; }
+  .qme-live strong { animation:qme-highlight 500ms ease-out; }
+}
+@keyframes qme-press {
+  0%,100% { transform:translateZ(3cqw); }
+  27%,50% { transform:translateZ(.65cqw) translateY(.75cqw); box-shadow:0 .35cqw #454648; }
+}
+@keyframes qme-glow {
+  20% { background:white; box-shadow:0 0 1.8cqw .95cqw #5cfff9; }
+}
+@keyframes qme-highlight {
+  20% { box-shadow:0 0 0 1px currentColor; }
+}

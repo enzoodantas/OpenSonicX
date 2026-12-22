@@ -2,7 +2,7 @@
 
 [English](README.md) · [Conexão no Linux e protocolo MIDI](qme100-linux/MATRIBOX-II.md)
 
-Este fork adiciona um painel USB experimental para a **Sonicake Matribox II QME-100**. Testamos a leitura no Linux com uma unidade real e o Chrome. Arraste a pedaleira 3D ou use as setas para girá-la. Pressione Enter para voltar à posição inicial. O visor acompanha o preset em prévia.
+Este fork adiciona um painel USB experimental para a **Sonicake Matribox II QME-100**. Testamos a leitura no Linux com uma unidade real e o Chrome. Arraste a pedaleira 3D ou use as setas para girá-la. O modelo volta à posição inicial após 15 segundos sem interação ou ao pressionar Enter. O visor acompanha o preset em prévia.
 
 ![Painel da Matribox II com biblioteca simulada, pedaleira 3D e cadeia de efeitos](docs/media/qme100.jpg)
 
@@ -36,9 +36,13 @@ Em uma máquina virtual Linux isolada, o editor oficial 1.3.1 rodou pelo Wine e 
 
 O [cliente nativo para Linux](qme100-linux/NATIVO.md) completou uma atualização física de 1.2.1 para 1.3.0. Depois do reinício, o cliente e o HTML portátil confirmaram 1.3.0 por USB e conferiram os 198 presets com o backup. A gravação continua experimental. A recuperação após interrupção não foi testada.
 
-### Efeitos do firmware 1.3.0
+### Acompanhar a pedaleira ao vivo
 
-O painel reconhece **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze**. Selecione um preset e um efeito e abra a lista de parâmetros para ver os valores iniciais. **Exportar cópia** cria um `.prst` com o bloco habilitado e mantém o original. Em firmware anterior, use apenas a exportação local. A cópia requer a versão 1.3.0 para tocar.
+**Na pedaleira** mostra a posição ativa e a última mudança de bloco recebida por USB. Ao pisar no CTRL, observe o botão no modelo 3D e os LEDs dos efeitos. A cadeia acompanha essas mudanças quando a prévia corresponde à posição ativa. As outras prévias e os arquivos exportados mantêm os valores salvos.
+
+### Novidades do firmware · 1.3.0
+
+Esta seção reúne os novos efeitos de cada versão. A versão 1.3.0 adicionou **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay e Haze**. Selecione um preset e um efeito e abra a lista de parâmetros para ver os valores iniciais. **Exportar cópia** cria um `.prst` com o bloco habilitado e mantém o original. Em firmware anterior, use apenas a exportação local. A cópia requer a versão 1.3.0 para tocar.
 
 **Testar na pedaleira** é experimental. O editor exige que a leitura USB e a sua conferência em **GLOBAL → About** indiquem 1.3.0. Se a versão estiver ausente ou for diferente, a exportação local permanece disponível. O teste recarrega o preset, substitui o modelo e envia o comando de ativação, descartando alterações pendentes. A gravação permanente fica a cargo do botão SAVE da pedaleira. A troca de modelo foi testada em simulação. O painel não instala firmware.
 

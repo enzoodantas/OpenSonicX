@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { crc32 } from 'node:zlib';
 import { expand, collapse } from '../src/frame.ts';
 import { QME130_EFFECTS, qmeEffect } from '../src/qme100-effects.ts';
-import { qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest, qmeVersionPages, qmeVersionRequest } from '../src/qme100-preset.ts';
+import { type QmeActivity, qmeNotifications, qmeEffectCopy, parseQmePreset, qmeLabel, qmePages, qmePrst, qmeReader, qmeReadRequest, qmeVersionPages, qmeVersionRequest } from '../src/qme100-preset.ts';
 import type { MidiPort } from '../src/link.ts';
 
 function fixture() {
@@ -90,10 +90,48 @@ test('QME-100 rejects stale replies, corrupt pages, invalid order and inconsiste
   assert.throws(() => parseQmePreset(new Uint8Array(1211)));
 });
 
+function notify(...data: number[]) {
+  return Uint8Array.of(240, 33, 37, 126, 71, 80, 45, 50, 18, data.length, 0, 0, 0, ...expand(data), 247);
+}
+
+test('QME-100 separates hardware CTRL and FX2 state from preset and parameter events', () => {
+  const decode = qmeNotifications();
+  for (const on of [0, 1, 0, 1]) {
+    assert.deepEqual(decode(notify(21, 0, 4, 0, 1, on, 0, 0)), [{ type: 'switch', control: 'FX2', on: Boolean(on) }]);
+    assert.deepEqual(decode(notify(15, 0, 8, 0, 0, on, 0, 0, 2, 0, 0, 0)), [{ type: 'ctrl', index: 1 }]);
+  }
+  assert.deepEqual(decode(notify(8, 16, 4, 0, 0, 0, 182, 0)), [{ type: 'preset', slot: 182 }]);
+  assert.deepEqual(decode(notify(8, 16, 4, 0, 24, 0, 1, 0)), []);
+  assert.deepEqual(decode(notify(5, 0, 12, 0, 11, 0, 73, 64, 0, 0, 0, 0, 127, 63, 57, 66)), []);
+  const block = [21, 0, 4, 0, 1, 0, 0, 0];
+  assert.deepEqual(decode(notify(...block, 21, 0, 4, 0, 9, 1, 0, 0)), [
+    { type: 'switch', control: 'FX2', on: false },
+    { type: 'switch', control: 'DLY', on: true },
+  ]);
+  assert.deepEqual(decode(notify(...block, 21, 0, 4, 0, 9, 2, 0, 0)), []);
+  const bad = notify(...block);
+  bad[13] = 16;
+  assert.deepEqual(decode(bad), []);
+  assert.deepEqual(decode(notify(...block).slice(0, -1)), []);
+  assert.deepEqual(decode(notify(21, 0, 4, 0, 12, 1, 0, 0)), []);
+});
+
+test('QME-100 handles CC thresholds and program banks per channel', () => {
+  const decode = qmeNotifications();
+  for (const value of [0, 63, 64, 127]) assert.deepEqual(decode(Uint8Array.of(0xb1, 49, value)), [{ type: 'switch', control: 'FX2', on: value >= 64 }]);
+  assert.deepEqual(decode(Uint8Array.of(0xb1, 71, 127)), [{ type: 'ctrl', index: 1 }]);
+  assert.deepEqual(decode(Uint8Array.of(0xb1, 71, 0)), []);
+  assert.deepEqual(decode(Uint8Array.of(0xb1, 0, 1)), []);
+  assert.deepEqual(decode(Uint8Array.of(0xc0, 71)), [{ type: 'preset', slot: 71 }]);
+  assert.deepEqual(decode(Uint8Array.of(0xc1, 71)), [{ type: 'preset', slot: 197 }]);
+  assert.deepEqual(decode(Uint8Array.of(0xc1, 72)), []);
+});
+
 test('QME-100 handles channel messages separately, serializes reads and disconnects cleanly', async () => {
   let receive: Parameters<MidiPort['listen']>[0] = null;
   const sent: Uint8Array[] = [];
   const channel: Uint8Array[] = [];
+  const events: QmeActivity[] = [];
   const reader = qmeReader(
     {
       listen(fn) {
@@ -104,13 +142,25 @@ test('QME-100 handles channel messages separately, serializes reads and disconne
       },
     },
     (bytes) => channel.push(bytes),
+    (event) => events.push(event),
   );
   const first = reader.read(197);
   await assert.rejects(reader.read(1), /unavailable/);
   const emit = (bytes: Uint8Array) => receive?.(bytes);
   emit(Uint8Array.of(0xb0, 7, 53));
-  pages().forEach(emit);
-  assert.equal((await first).slot, 197);
+  const packets = pages();
+  emit(packets.shift()!);
+  emit(notify(21, 0, 4, 0, 1, 0, 0, 0));
+  emit(notify(15, 0, 8, 0, 0, 0, 0, 0, 2, 0, 0, 0));
+  packets.forEach(emit);
+  assert.deepEqual(events, [
+    { type: 'switch', control: 'FX2', on: false },
+    { type: 'ctrl', index: 1 },
+  ]);
+  const stored = await first;
+  assert.equal(stored.slot, 197);
+  assert.equal(stored.chain.find((b) => b.id === 'FX2')?.enabled, true);
+  assert.deepEqual(stored.bytes, fixture());
   assert.equal(channel.length, 1);
   assert.equal(sent.length, 1);
   const pending = reader.read(2);

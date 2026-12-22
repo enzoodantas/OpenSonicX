@@ -1,9 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { QME100_COUNT, qmeBootIdentity, qmeReader, toHex, type MidiPort, type QmePreset } from '@pocket-master/core';
+import { QME100_COUNT, qmeBootIdentity, qmeReader, collapse, toHex, type MidiPort, type QmePreset, type QmeActivity, type QmeSwitch } from '@pocket-master/core';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
+type LiveState = {
+  slot: number | null;
+  switches: Partial<Record<QmeSwitch, boolean>>;
+  sent: Partial<Record<QmeSwitch, boolean>>;
+  last: Exclude<QmeActivity, { type: 'preset' }> | null;
+  pulse: number;
+};
+const initial: LiveState = { slot: null, switches: {}, sent: {}, last: null, pulse: 0 };
+
 export function useQmeLibrary(port: MidiPort) {
+  const [live, setLive] = useState(initial);
+  const activity = useCallback((event: QmeActivity) => {
+    if (event.type === 'preset') {
+      setLive({ ...initial, slot: event.slot });
+      return;
+    }
+    setLive((prev) => ({
+      ...prev,
+      switches: event.type === 'switch' ? { ...prev.switches, [event.control]: event.on } : prev.switches,
+      last: event.type === 'ctrl' && prev.last?.type === 'switch' ? prev.last : event,
+      pulse: prev.pulse + (event.type === 'ctrl' ? 1 : 0),
+    }));
+  }, []);
   const [presets, setPresets] = useState<QmePreset[]>([]);
   const [firmware, setFirmware] = useState<string | null | undefined>(undefined);
   const [bootloader, setBootloader] = useState<ReturnType<typeof qmeBootIdentity> | 'unknown' | null>(null);
@@ -74,7 +96,15 @@ export function useQmeLibrary(port: MidiPort) {
     setFirmware(undefined);
     setReading(true);
     setPresets([]);
-    const link = qmeReader(port, (bytes) => setReceived(toHex(bytes)));
+    setLive(initial);
+    const link = qmeReader(
+      port,
+      (bytes) => setReceived(toHex(bytes)),
+      (event, frame) => {
+        if (frame?.[0] === 0xf0) setReceived(`SysEx · ${toHex(collapse(frame.subarray(13, 25)))}`);
+        activity(event);
+      },
+    );
     reader.current = link;
     // Delay until after the initial mount, including React's development remount.
     const firstRead = setTimeout(() => void scan(0), 0);
@@ -85,13 +115,27 @@ export function useQmeLibrary(port: MidiPort) {
       reader.current = null;
       link.close();
     };
-  }, [port, scan]);
+  }, [port, scan, activity]);
 
   async function audition(firmware: string, slot: number, block: string, code: number, channel: number) {
     const link = reader.current;
     if (!link || job.current || reading) throw new Error('QME-100 unavailable');
     await link.audition(firmware, slot, block, code, channel);
+    activity({ type: 'preset', slot });
   }
 
-  return { audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
+  function clearSent() {
+    setLive((prev) => ({ ...prev, sent: {} }));
+  }
+  function commandSent(event: Extract<QmeActivity, { type: 'preset' | 'switch' }>) {
+    if (event.type === 'preset') activity(event);
+    else
+      setLive((prev) => ({
+        ...prev,
+        sent: { ...prev.sent, [event.control]: event.on },
+        switches: { ...prev.switches, [event.control]: undefined },
+        last: prev.last?.type === 'switch' && prev.last.control === event.control ? null : prev.last,
+      }));
+  }
+  return { live, clearSent, commandSent, audition, bootloader, firmware, presets, reading, failed, received, stop: () => job.current?.abort(), scan };
 }

@@ -38,11 +38,14 @@ A QME-100 retornou 12 registros de 72 bytes a partir do deslocamento 120 em cada
 
 Siga as [instruções de instalação](../README.pt-BR.md#como-usar-este-fork-no-linux). O editor completo prioriza os outros modelos já suportados quando estão conectados juntos. A edição portátil procura só a QME-100. Use um único par de portas da Matribox II e permita acesso MIDI com SysEx.
 
-1. A leitura automática consulta uma posição por vez e pode ser cancelada e retomada. A prévia e o visor 3D mostram a posição salva. Arraste o modelo ou use as setas para girá-lo. Enter restaura a vista inicial.
+1. A leitura automática consulta uma posição por vez e pode ser cancelada e retomada. A prévia e o visor 3D mostram a posição salva. Arraste o modelo ou use as setas para girá-lo. A vista inicial volta após 15 segundos de inatividade ou ao pressionar Enter.
 2. Selecione um bloco na cadeia para consultar seu estado e código. **Abrir algorithm.xml** usa o catálogo opcional do editor oficial para exibir nomes e valores. No Windows, procure em `Sonicake/Matribox II/Resource/Matribox II/File/algorithm.xml` na pasta de instalação. O painel usa o campo `ID` do controle como índice de armazenamento. Sem correspondência, mantém o código hexadecimal.
 3. **Exportar preset** gera um arquivo `.prst` de 1.259 bytes. **Backup** fica disponível após 198 leituras e gera JSON com um arquivo por posição em Base64. O arquivo preserva dados desconhecidos no preset, inclusive os campos de CAB que não representam números finitos. Mantenha também um backup oficial. A restauração, os arquivos externos de IR e as capturas NAM estão fora dessa exportação.
-4. Para comandos ao vivo, selecione o canal de **Input Ch (USB)**. Para Omni, use 1. O afinador, os blocos, o andamento, o volume e os controles rápidos atuam no som ativo. Os indicadores de envio registram comandos locais. A pedaleira pode mudar de estado por seus próprios botões.
+4. Para comandos ao vivo, selecione o canal de **Input Ch (USB)**. Para Omni, use 1. O afinador, os blocos, o andamento, o volume e os controles rápidos atuam no som ativo. Os indicadores de envio registram comandos locais. **Na pedaleira** mostra a posição ativa e a última mudança recebida. No preset ativo, os LEDs acompanham os blocos alterados. A exportação e o backup continuam usando os dados salvos.
 5. **Carregar na pedaleira** pede confirmação antes de enviar a troca de banco e programa. Salve na pedaleira as edições que quiser manter antes de confirmar.
+6. **Novidades do firmware** apresenta os efeitos adicionados em cada versão. Selecione um modelo para consultar os parâmetros padrão sem mudar o timbre.
+
+Na Matribox II com firmware 1.3.0, observamos por USB que cada toque no CTRL alternando o FX2 produziu um registro de bloco `0x0015` seguido de um registro `0x000F`. O primeiro atualiza os LEDs e o segundo anima o botão. O editor acompanha a posição inicial no deslocamento 8 da resposta de sistema e as mudanças de posição em `0x1008` com seletor zero. A recepção desses eventos não envia comandos de volta.
 
 A lógica MIDI fica em `packages/core/src/qme100.ts`. O leitor e o exportador ficam em `packages/core/src/qme100-preset.ts`. O componente `apps/web/components/Qme100Panel.tsx` é compartilhado pelo editor e pela versão portátil.
 

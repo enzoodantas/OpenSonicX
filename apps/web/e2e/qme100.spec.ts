@@ -185,3 +185,77 @@ for (const malformed of [false, true]) {
     await expect(page.locator('.qme-boot')).toHaveCount(0);
   });
 }
+
+test('live effect events animate CTRL without changing another saved preset or sending MIDI', async ({ page }) => {
+  const writes: number[][] = [];
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        if (bytes[8] === 17 && bytes.length === 22) return versionPages(3, 0);
+        if (bytes[8] === 17 && bytes.length === 46) return savedSlot(collapse(bytes.subarray(13, -1))[6]!);
+        writes.push([...bytes]);
+        return [];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  await expect(page.locator('.qme-list button').nth(1)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('.qme-fx > .qme-row h2')).toContainText('Firmware highlights');
+  await expect(page.locator('.qme-fx-intro')).toBeVisible();
+  const notify = (bytes: number[]) => page.evaluate(({ port, bytes }) => window.__midi.receive(port, bytes), { port, bytes });
+  const off = [240, 33, 37, 126, 71, 80, 45, 50, 18, 8, 0, 0, 0, ...expand([21, 0, 4, 0, 9, 0, 0, 0]), 247];
+  const ctrl = (on: number) => [240, 33, 37, 126, 71, 80, 45, 50, 18, 12, 0, 0, 0, ...expand([15, 0, 8, 0, 0, on, 0, 0, 0, 2, 0, 0]), 247];
+  await notify(off);
+  await notify(ctrl(0));
+  await expect(page.locator('.qme-live')).toContainText('DLY · Off');
+  await expect(page.locator('.qme-keys i').filter({ hasText: 'DLY' })).toHaveAttribute('data-on', 'false');
+  const foot = page.locator('.qme-foot').filter({ hasText: 'CTRL' }).locator('i');
+  await expect(foot).toHaveClass('qme-press');
+  await expect(page.locator('.qme-chain [aria-label="DLY Off"]')).toHaveCount(1);
+  await expect(page.locator('.qme-blocks [aria-label="DLY Off"]')).toHaveAttribute('aria-pressed', 'true');
+  const before = await foot.elementHandle();
+  await notify([176, 55, 127]);
+  await notify(ctrl(1));
+  await expect(page.locator('.qme-live')).toContainText('DLY · On');
+  expect(await before!.evaluate((el) => el.isConnected)).toBe(false);
+  await page.locator('.qme-list button').nth(1).click();
+  await notify(off);
+  await expect(page.locator('.qme-live')).toContainText('DLY · Off');
+  await expect(page.locator('.qme-chain [aria-label="DLY On"]')).toHaveCount(1);
+  await notify([192, 1]);
+  await expect(page.locator('.qme-live')).toContainText('01B');
+  await expect(page.locator('.qme-live strong')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('3D pedal returns home after 15 seconds idle, excluding time held down', async ({ page }) => {
+  await wireMidi(page, { [port]: async (bytes) => (bytes.length === 22 ? versionPages(3, 0) : savedSlot(collapse(bytes.subarray(13, -1))[6]!)) }, { plugged: [port], denials: 0 });
+  await page.goto('/');
+  const model = page.locator('.qme-scene');
+  const body = page.locator('.qme-body');
+  await expect(model).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.clock.install();
+  await model.press('ArrowLeft');
+  await page.clock.fastForward(12000);
+  await model.press('ArrowRight');
+  await model.press('ArrowUp');
+  await page.clock.fastForward(12000);
+  await expect(body).toHaveAttribute('style', /rotateX\(40deg\)/);
+  await page.clock.fastForward(3100);
+  await expect(body).toHaveAttribute('data-home', 'true');
+  const rect = (await model.boundingBox())!;
+  await page.mouse.move(rect.x + 60, rect.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 100, rect.y + 30);
+  await page.clock.fastForward(16000);
+  await expect(body).toHaveAttribute('style', /rotateZ\(2\.8/);
+  await page.mouse.up();
+  await page.clock.runFor(100);
+  await page.clock.fastForward(16000);
+  await expect(body).toHaveAttribute('data-home', 'true');
+  await expect(body).toHaveAttribute('style', /rotateX\(35deg\) rotateZ\(-10deg\)/);
+});

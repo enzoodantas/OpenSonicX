@@ -2,7 +2,7 @@
 
 [Português](README.pt-BR.md) · [Linux and protocol notes in Portuguese](qme100-linux/MATRIBOX-II.md)
 
-This fork adds an experimental USB panel for the **Sonicake Matribox II QME-100**. Tested on Linux with a real unit and Chrome. Drag the 3D pedal or use the arrow keys to rotate it. Press Enter to reset the view. Its display follows the saved preset you are previewing.
+This fork adds an experimental USB panel for the **Sonicake Matribox II QME-100**. Tested on Linux with a real unit and Chrome. Drag the 3D pedal or use the arrow keys to rotate it. The view resets after 15 seconds of inactivity or when you press Enter. Its display follows the saved preset you are previewing.
 
 ![Matribox II panel with a simulated preset library, 3D pedal and signal chain](docs/media/qme100.jpg)
 
@@ -34,9 +34,13 @@ We ran Sonicake’s Windows editor 1.3.1 under Wine in an isolated Linux VM. All
 
 The [native Linux CLI](qme100-linux/NATIVO.md) completed a physical upgrade from 1.2.1 to 1.3.0. After restart, both the CLI and the portable HTML editor reported 1.3.0 over USB and matched all 198 presets against the backup. Writing firmware remains experimental. Recovery from a partial write has not been tested.
 
-### Firmware 1.3.0 effects
+### Live pedal feedback
 
-The panel recognizes **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.
+**On pedal** shows the active slot and the last block change received over USB. Press CTRL to see the 3D switch move and the affected LEDs change. The chain follows these changes only while previewing the active slot. Other previews and exports keep their saved values.
+
+### Firmware highlights · 1.3.0
+
+The panel groups new effects by firmware version. Version 1.3.0 adds **Digi Octa, Gate 3, Leslee, Auto Swell, Ice Delay and Haze**. Select a preset and an effect, then expand the parameter list to inspect its defaults. **Export copy** creates a new `.prst` with the block enabled and preserves the original. On older firmware, use local export only. The resulting file needs 1.3.0 to play.
 
 **Try on pedal** is experimental. Both the USB version query and your check in **GLOBAL → About** must indicate 1.3.0. An unknown or different version keeps auditioning disabled. Auditioning reloads the preset, switches the model and sends an enable command. Unsaved changes are lost. Use SAVE on the pedal for permanent storage. Model switching has been tested in simulation. The panel does not install firmware.
 
