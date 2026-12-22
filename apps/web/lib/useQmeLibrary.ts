@@ -7,10 +7,12 @@ type LiveState = {
   slot: number | null;
   switches: Partial<Record<QmeSwitch, boolean>>;
   sent: Partial<Record<QmeSwitch, boolean>>;
-  last: Exclude<QmeActivity, { type: 'preset' }> | null;
+  last: Exclude<QmeActivity, { type: 'preset' | 'expression' }> | null;
   pulse: number;
+  expression: number | null;
+  volumeSample: number | null;
 };
-const initial: LiveState = { slot: null, switches: {}, sent: {}, last: null, pulse: 0 };
+const initial: LiveState = { slot: null, switches: {}, sent: {}, last: null, pulse: 0, expression: null, volumeSample: null };
 
 export function useQmeLibrary(port: MidiPort) {
   const [live, setLive] = useState(initial);
@@ -19,8 +21,20 @@ export function useQmeLibrary(port: MidiPort) {
       setLive({ ...initial, slot: event.slot });
       return;
     }
+    if (event.type === 'expression') {
+      setLive((prev) => {
+        if (event.source === 'exp1') return { ...prev, expression: event.position };
+        // A preset recall can emit a single VOL value even with VOL bypassed.
+        // Wait for a change before treating these values as physical movement.
+        if (prev.volumeSample === null) return { ...prev, volumeSample: event.position };
+        if (prev.volumeSample === event.position) return prev;
+        return { ...prev, volumeSample: event.position, expression: event.position };
+      });
+      return;
+    }
     setLive((prev) => ({
       ...prev,
+      ...(event.type === 'switch' && event.control === 'VOL' && !event.on ? { expression: null, volumeSample: null } : {}),
       switches: event.type === 'switch' ? { ...prev.switches, [event.control]: event.on } : prev.switches,
       last: event.type === 'ctrl' && prev.last?.type === 'switch' ? prev.last : event,
       pulse: prev.pulse + (event.type === 'ctrl' ? 1 : 0),
@@ -132,6 +146,7 @@ export function useQmeLibrary(port: MidiPort) {
     else
       setLive((prev) => ({
         ...prev,
+        ...(event.control === 'VOL' && !event.on ? { expression: null, volumeSample: null } : {}),
         sent: { ...prev.sent, [event.control]: event.on },
         switches: { ...prev.switches, [event.control]: undefined },
         last: prev.last?.type === 'switch' && prev.last.control === event.control ? null : prev.last,

@@ -36,7 +36,7 @@ The [native Linux CLI](qme100-linux/NATIVO.md) completed a physical upgrade from
 
 ### Live pedal feedback
 
-**On pedal** shows the active slot and the last block change received over USB. Press CTRL to see the 3D switch move and the affected LEDs change. The chain follows these changes only while previewing the active slot. Other previews and exports keep their saved values.
+**On pedal** shows the active slot and the last block change received over USB. Press CTRL to see the 3D switch move and the affected LEDs change. The 3D expression pedal follows incoming EXP 1 MIDI or changes to its VOL assignment over USB. The chain follows these changes only while previewing the active slot. Other previews and exports keep their saved values.
 
 ### Firmware highlights · 1.3.0
 

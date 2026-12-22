@@ -103,7 +103,8 @@ export function qmeVersionPages(onSlot?: (slot: number) => void) {
 
 type Effect = (typeof QME100_BLOCKS)[number];
 export type QmeSwitch = Effect | 'tuner';
-export type QmeActivity = { type: 'preset'; slot: number } | { type: 'switch'; control: QmeSwitch; on: boolean } | { type: 'ctrl'; index: number };
+export type QmeActivity =
+  { type: 'preset'; slot: number } | { type: 'switch'; control: QmeSwitch; on: boolean } | { type: 'ctrl'; index: number } | { type: 'expression'; source: 'volume' | 'exp1'; position: number };
 
 const switches = Object.entries(QME100_SWITCHES) as [QmeSwitch, number][];
 
@@ -117,6 +118,7 @@ export function qmeNotifications() {
     const a = bytes[1]!,
       b = bytes[2]!;
     if ((status & 240) === 0xb0 && bytes.length === 3 && a < 128 && b < 128) {
+      if (a === 11 && b <= 100) return [{ type: 'expression', source: 'exp1', position: b }];
       if (a === 0) banks.set(channel, b);
       const control = switches.find(([, cc]) => cc === a)?.[0];
       if (control) return [{ type: 'switch', control, on: b >= 64 }];
@@ -136,6 +138,11 @@ export function qmeNotifications() {
     // Firmware 1.3.0 sends a separate CTRL notification after the block
     // updates. Both the on and off transitions represent a physical press.
     if (record.length === 12 && record[0] === 15 && record[1] === 0 && record[2] === 8 && record[3] === 0 && record[4]! < 3 && record[5]! <= 1) return [{ type: 'ctrl', index: record[4]! + 1 }];
+    // The factory EXP 1 volume assignment reports VOL's level as a float.
+    if (record.length === 16 && record[0] === 5 && record[1] === 0 && record[2] === 12 && record[3] === 0 && record[4] === 11 && record[5] === 0) {
+      const position = new DataView(record.buffer, record.byteOffset, record.byteLength).getFloat32(12, true);
+      return Number.isFinite(position) && position >= 0 && position <= 100 ? [{ type: 'expression', source: 'volume', position }] : [];
+    }
     const events: QmeActivity[] = [];
     for (let offset = 0; offset < record.length; offset += 8) {
       const block = QME100_BLOCKS[record[offset + 4]!];

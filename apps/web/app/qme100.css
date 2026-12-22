@@ -95,12 +95,41 @@
 .qme-foot i::before { inset: 19%; background: linear-gradient(130deg,#555,#fff,#888); box-shadow: 0 .45cqw #777,0 .9cqw #252526,0 1.3cqw #888,0 1.9cqw #262627; }
 .qme-foot i::after { content:''; position:absolute; top:30%; left:140%; width:1.6cqw; height:1.6cqw; border-radius:50%; background:#ffe271; box-shadow:0 0 1cqw #ffca16; }
 .qme-foot:nth-last-child(2) i::after { background:#52ffff; box-shadow:0 0 1cqw #42cbfa; }
-.qme-tread {
-  top: 6%; right: 2%; width: 22%; height: 90%; transform: translateZ(4cqw) rotateX(-5deg); border-radius: 1cqw 1cqw 2cqw 5cqw;
-  border: .8cqw solid #252529; box-shadow: .1cqw .9cqw #101012,.1cqw 1.7cqw #151517, .3cqw 3cqw 1.9cqw #111b;
-  background: repeating-linear-gradient(64deg,transparent 0 3.8cqw,#09090b 3.9cqw 4.3cqw,#33353a 4.5cqw), repeating-linear-gradient(-27deg,#222327 0 2.8cqw,#111 3cqw 3.5cqw,#3a3c42 3.6cqw);
+.qme-exp-base {
+  top: 6%; right: 2.5%; width: 21%; height: 89%; border-radius: 1.4cqw 1.4cqw 2.5cqw 3cqw;
+  background: linear-gradient(100deg,#161719,#36373a 50%,#101113);
+  box-shadow: inset 0 0 0 .45cqw #242529, .5cqw 1.1cqw 1.7cqw #0009;
 }
-.qme-tread i { position:absolute; left: 8%; bottom: 18%; width:84%; background:#1b1c20; color:#070708; padding:.6cqw; font-size:1.65cqw; text-shadow: 0 .15cqw #535459; }
+.qme-exp-axle {
+  top: 44%; left: -3%; width: 106%; height: 12%; border-radius: .7cqw;
+  transform: translateZ(2.4cqw); background: linear-gradient(#252628,#848588 38%,#141518 88%);
+  box-shadow: 0 .6cqw 0 #191a1c;
+}
+.qme-tread {
+  inset: 0; border-radius: inherit; background: #18191c;
+  box-shadow: inset 0 .18cqw .16cqw #757579, inset 0 -.3cqw .3cqw #090a0b;
+}
+.qme-tread-edge {
+  inset: 0; border-radius: inherit; transform: translateZ(-1.45cqw);
+  background: #101113; box-shadow: 0 .4cqw .6cqw #0007;
+}
+.qme-tread::before, .qme-tread::after {
+  content: ''; position: absolute; left: 0; top: 4%; width: 1.45cqw; height: 90%;
+  transform-origin: left; transform: rotateY(90deg); background: #303135;
+}
+.qme-tread::after {
+  top: 100%; left: 12%; width: 77%; height: 1.45cqw;
+  transform-origin: top; transform: rotateX(-90deg); background: linear-gradient(#333438,#111214);
+}
+.qme-tread-pad {
+  inset: .75cqw; border-radius: 1cqw 1cqw 2cqw 2.5cqw;
+  background: repeating-linear-gradient(0deg,#191a1d 0 .25cqw,#393a3d .3cqw,#292a2d .45cqw 1.1cqw,#111214 1.2cqw);
+  box-shadow: inset 0 0 0 .4cqw #242528, inset 0 0 1.5cqw #000b;
+}
+.qme-tread i {
+  position: absolute; left: 6%; bottom: 18%; width: 88%; padding: .8cqw 0;
+  background: #202124; color: #939498; font-size: 1.6cqw; text-shadow: 0 .15cqw #060607;
+}
 
 .qme-console { min-width: 0; }
 .qme-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
@@ -210,6 +239,8 @@
 
 .qme .qme-fx p.qme-fx-intro { margin: 6px 0 12px; line-height: 1.4; }
 @media (prefers-reduced-motion: no-preference) {
+  .qme-tread { transition: transform 90ms linear; }
+  .qme-tread[data-resting="true"] { transition: transform 320ms cubic-bezier(.22,.65,.22,1); }
   .qme-body[data-home="true"] { transition: transform 680ms cubic-bezier(.22,.65,.22,1); }
 }
 

@@ -38,7 +38,7 @@ O [cliente nativo para Linux](qme100-linux/NATIVO.md) completou uma atualizaçã
 
 ### Acompanhar a pedaleira ao vivo
 
-**Na pedaleira** mostra a posição ativa e a última mudança de bloco recebida por USB. Ao pisar no CTRL, observe o botão no modelo 3D e os LEDs dos efeitos. A cadeia acompanha essas mudanças quando a prévia corresponde à posição ativa. As outras prévias e os arquivos exportados mantêm os valores salvos.
+**Na pedaleira** mostra a posição ativa e a última mudança de bloco recebida por USB. Ao pisar no CTRL, observe o botão no modelo 3D e os LEDs dos efeitos. O pedal de expressão 3D acompanha mensagens MIDI de EXP 1 ou mudanças de volume do bloco VOL recebidas por USB. A cadeia acompanha essas mudanças quando a prévia corresponde à posição ativa. As outras prévias e os arquivos exportados mantêm os valores salvos.
 
 ### Novidades do firmware · 1.3.0
 

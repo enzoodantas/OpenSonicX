@@ -95,7 +95,7 @@ export function Qme100Panel({ port, catalog = null }: { port: MidiPort; catalog?
       <QmeLibrary library={library} selected={slot} select={(next) => setSlot(next === live.slot ? null : next)} />
       <div className="qme-console">
         <header>
-          <Qme100Pedal pulse={live.pulse} switches={live.switches} label={current ? `${qmeLabel(slot)} ${current.name}` : 'MATRIBOX II'} />
+          <Qme100Pedal expression={live.expression} pulse={live.pulse} switches={live.switches} label={current ? `${qmeLabel(slot)} ${current.name}` : 'MATRIBOX II'} />
           <div className="qme-heading">
             <small>SONICAKE · QME-100</small>
             <h1>Matribox II</h1>

@@ -102,7 +102,10 @@ test('QME-100 separates hardware CTRL and FX2 state from preset and parameter ev
   }
   assert.deepEqual(decode(notify(8, 16, 4, 0, 0, 0, 182, 0)), [{ type: 'preset', slot: 182 }]);
   assert.deepEqual(decode(notify(8, 16, 4, 0, 24, 0, 1, 0)), []);
-  assert.deepEqual(decode(notify(5, 0, 12, 0, 11, 0, 73, 64, 0, 0, 0, 0, 127, 63, 57, 66)), []);
+  assert.deepEqual(decode(notify(5, 0, 12, 0, 11, 0, 73, 64, 0, 0, 0, 0, 127, 63, 57, 66)), [{ type: 'expression', source: 'volume', position: 46.312007904052734 }]);
+  assert.deepEqual(decode(notify(5, 0, 12, 0, 9, 0, 0, 0, 0, 0, 0, 0, 127, 63, 57, 66)), []);
+  assert.deepEqual(decode(notify(5, 0, 12, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192, 127)), []);
+  assert.deepEqual(decode(Uint8Array.of(176, 11, 100)), [{ type: 'expression', source: 'exp1', position: 100 }]);
   const block = [21, 0, 4, 0, 1, 0, 0, 0];
   assert.deepEqual(decode(notify(...block, 21, 0, 4, 0, 9, 1, 0, 0)), [
     { type: 'switch', control: 'FX2', on: false },

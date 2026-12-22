@@ -225,9 +225,27 @@ test('live effect events animate CTRL without changing another saved preset or s
   await notify(off);
   await expect(page.locator('.qme-live')).toContainText('DLY · Off');
   await expect(page.locator('.qme-chain [aria-label="DLY On"]')).toHaveCount(1);
+  const volume = [240, 33, 37, 126, 71, 80, 45, 50, 18, 16, 0, 0, 0, ...expand([5, 0, 12, 0, 11, 0, 73, 64, 0, 0, 0, 0, 0, 0, 200, 66]), 247];
+  const heel = [...volume.slice(0, -9), ...expand([0, 0, 0, 0]), 247];
+  await notify(heel);
+  await notify(volume);
+  const expression = page.locator('.qme-tread');
+  await expect(expression).toHaveAttribute('style', /rotateX\(10deg\)/);
+  await notify([176, 57, 0]);
+  await notify(volume);
+  await expect(expression).toHaveAttribute('data-resting', 'true');
+  await notify([176, 11, 0]);
+  await expect(expression).toHaveAttribute('style', /rotateX\(-10deg\)/);
+  await expect(page.locator('.qme-live')).toContainText('VOL · Off');
   await notify([192, 1]);
   await expect(page.locator('.qme-live')).toContainText('01B');
   await expect(page.locator('.qme-live strong')).toHaveCount(0);
+  await notify(volume);
+  await expect(expression).toHaveAttribute('style', /rotateX\(0deg\)/);
+  await notify(heel);
+  await expect(expression).toHaveAttribute('style', /rotateX\(-10deg\)/);
+  await notify([176, 11, 100]);
+  await expect(expression).toHaveAttribute('style', /rotateX\(10deg\)/);
   expect(writes).toEqual([]);
 });
 

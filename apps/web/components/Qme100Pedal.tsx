@@ -10,7 +10,7 @@ const home = { pitch: 35, turn: -10 };
 
 /** Original CSS 3D drawing. Moving the view never changes a pedal setting. */
 const keys = ['FX1', 'FX2', 'AMP', 'NR', 'CAB', 'EQ', 'MOD', 'DLY', 'RVB'] as const;
-export function Qme100Pedal({ label, pulse, switches }: { label: string; pulse: number; switches: Partial<Record<QmeSwitch, boolean>> }) {
+export function Qme100Pedal({ label, pulse, switches, expression }: { label: string; pulse: number; expression: number | null; switches: Partial<Record<QmeSwitch, boolean>> }) {
   const { t } = useI18n();
   const [view, setView] = useState(home);
   const [dragging, setDragging] = useState(false);
@@ -93,8 +93,14 @@ export function Qme100Pedal({ label, pulse, switches }: { label: string; pulse: 
             {text}
           </span>
         ))}
-        <span className="qme-tread">
-          <i>SONICAKE</i>
+        <span className="qme-exp-base">
+          <span className="qme-exp-axle" />
+          <span className="qme-tread" data-resting={expression === null} style={{ transform: `translateZ(5.2cqw) rotateX(${expression === null ? 0 : (expression - 50) / 5}deg)` }}>
+            <span className="qme-tread-edge" />
+            <span className="qme-tread-pad">
+              <i>SONICAKE</i>
+            </span>
+          </span>
         </span>
       </span>
     </button>
