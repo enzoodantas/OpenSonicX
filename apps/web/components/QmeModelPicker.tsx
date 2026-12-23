@@ -1,10 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { qmeLabel, qmePrst, type QmePreset } from '@pocket-master/core';
+import { qmeLabel, type QmePreset } from '@pocket-master/core';
 import type { QmeCatalog } from '@/lib/qmeCatalog';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
-import { downloadText } from '@/lib/backupStore';
 import { useI18n } from './I18n';
 
 export function ModelPicker({ catalog, preset, selected, library }: { catalog: QmeCatalog; preset: QmePreset; selected: QmePreset['chain'][number]; library: ReturnType<typeof useQmeLibrary> }) {
@@ -13,7 +12,7 @@ export function ModelPicker({ catalog, preset, selected, library }: { catalog: Q
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const prefix = selected.id + ':';
+  const prefix = `${selected.id}:`;
   const models = [...catalog].filter(([key]) => key.startsWith(prefix));
   const model = catalog.get(prefix + code);
   const dirty = library.drafts.has(preset);
@@ -33,8 +32,7 @@ export function ModelPicker({ catalog, preset, selected, library }: { catalog: Q
     setBusy(true);
     try {
       const defaults = model.controls.map((c) => ({ id: c.id, value: c.initial ?? NaN }));
-      downloadText(qmePrst(preset), qmeLabel(preset.slot) + '-backup.prst', 'application/octet-stream');
-      await library.saveParameters(preset, [], { block: selected.id, code, defaults });
+      await library.savePreset(preset, { models: [{ block: selected.id, code, defaults }] });
     } catch {
       setStatus(pt ? 'Falha ao confirmar a troca. Releia o preset.' : 'Could not verify the change. Read the preset again.');
     } finally {

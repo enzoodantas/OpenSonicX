@@ -506,3 +506,86 @@ test('QME-100 knobs edit a draft, preview live and verify a single preset upload
   await expect(page.getByRole('slider', { name: 'Drive' })).toHaveAttribute('aria-valuenow', '7');
   expect(writes).toHaveLength(17);
 });
+
+test('QME-100 can export or rename the active preset without a catalog, preserving the rest of the preset', async ({ page }) => {
+  const saved = savedSlot(0);
+  const initial = collapse(saved[0]!.subarray(13, -1));
+  const payload = new Uint8Array(1208);
+  let writes = 0;
+  await wireMidi(
+    page,
+    {
+      [port]: async (bytes) => {
+        const data = collapse(bytes.subarray(13, -1));
+        if (bytes[8] === 17) return bytes.length === 22 ? versionPages(3, 0) : data[6] === 0 ? saved : savedSlot(data[6]!);
+        writes++;
+        const offset = bytes[11]! + 128 * bytes[12]!;
+        payload.set(data, offset);
+        if (offset + data.length !== payload.length) return [];
+        const first = payload.slice(8, 193);
+        first.set(initial.subarray(0, 8));
+        saved[0]!.set(expand(first), 13);
+        return [Uint8Array.of(...bytes.slice(0, 9), 8, 0, 0, 0, ...expand([16, 32, 4, 0, 0, 0, 0, 0]), 247)];
+      },
+    },
+    { plugged: [port], denials: 0 },
+  );
+  await page.goto('/');
+  const rows = page.locator('.qme-list button');
+  await expect(rows.nth(1)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByText('Resume reading')).toBeVisible();
+  const rename = page.getByRole('button', { name: 'Rename', exact: true });
+  const dialog = page.getByRole('dialog');
+  const input = dialog.getByRole('textbox');
+  const submit = dialog.getByRole('button', { name: /Save to 01/ });
+  await rows.nth(1).click();
+  await rename.click();
+  await input.fill('New copy');
+  await expect(submit).toBeDisabled();
+  const copy = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: /Export copy/ }).click();
+  expect((await copy).suggestedFilename()).toBe('01B-New copy.prst');
+  await page.keyboard.press('Escape');
+  await expect(rows.nth(1)).toContainText('Demo 2');
+  await rows.first().click();
+  await rename.click();
+  await input.fill('Not saved');
+  await page.evaluate((name) => window.__midi.receive(name, [192, 1]), port);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.qme-lcd b')).toHaveText('01B Demo 2');
+  await page.evaluate((name) => window.__midi.receive(name, [192, 0]), port);
+  await expect(page.locator('.qme-lcd b')).toHaveText('01A Demo 1');
+  await expect(dialog).toHaveCount(0);
+  await rename.click();
+  await expect(input).toHaveValue('Demo 1');
+  await expect(submit).toBeDisabled();
+  for (const bad of ['  ', 'a'.repeat(16), 'Baixão']) {
+    await input.fill(bad);
+    await expect(submit).toBeDisabled();
+  }
+  await input.fill('TJB SLAP');
+  await expect(submit).toBeEnabled();
+  expect(writes).toBe(0);
+  const backup = page.waitForEvent('download');
+  await input.press('Enter');
+  expect((await backup).suggestedFilename()).toBe('01A-Demo 1-backup.prst');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Name verified over USB')).toBeVisible();
+  await expect(page.locator('.qme-lcd b')).toHaveText('01A TJB SLAP');
+  await expect(page.locator('.qme-saved h2')).toContainText('TJB SLAP');
+  await page.getByRole('searchbox').fill('tjb');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('TJB SLAP');
+  const updated = page.waitForEvent('download');
+  await page
+    .locator('.qme-saved')
+    .getByRole('button', { name: /Export preset/ })
+    .click();
+  expect((await updated).suggestedFilename()).toBe('01A-TJB SLAP.prst');
+  expect(writes).toBe(7);
+  const wanted = initial.slice(8);
+  wanted.fill(0, 20, 36);
+  wanted.set(new TextEncoder().encode('TJB SLAP'), 20);
+  expect(payload.slice(16, 193)).toEqual(wanted);
+});

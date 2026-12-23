@@ -167,9 +167,19 @@
 .qme-list button[aria-current="true"] { background: color-mix(in srgb, var(--ws-amber) 13%, transparent); box-shadow: inset 3px 0 var(--ws-amber); }
 .qme-list button[aria-current="true"] code { color: var(--ws-amber); }
 .qme-saved { margin: 10px 0 14px; }
-.qme-saved h2 { margin: 4px 0 0; letter-spacing: -.03em; text-transform: none; font: 700 1.55rem var(--font); }
+.qme-saved h2:not(.sheet-title) { margin: 4px 0 0; letter-spacing: -.03em; text-transform: none; font: 700 1.55rem var(--font); }
 .qme-saved h2 code { margin-right: .3em; font-size: 1.28rem; }
 .qme-saved small { font-size: .78rem; color: var(--ws-ink-2); }
+.qme .sheet:has(.qme-rename) { color:var(--ws-ink); background:var(--ws-panel); }
+.qme form.qme-rename { display:grid; gap:12px; }
+.qme .qme-rename input { font-size:1.2rem; }
+.qme-rename input[aria-invalid=true] { border-color:var(--red); }
+.qme .qme-rename p { margin:0; line-height:1.5; }
+.qme .qme-rename [role=status] { border-radius:6px; padding:10px; background:var(--ws-recess); }
+.qme-rename .qme-save { margin-left:auto; }
+@media (max-width: 480px) {
+  .qme-rename .qme-save { flex-basis:100%; }
+}
 .qme .qme-load:enabled { background: #ffbb48; color: #232018; }
 .qme-chain { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); margin: 18px 0 10px; gap: 5px; }
 .qme-chain button {

@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QME100_COUNT, qmeLabel, qmePrst, type QmePreset, type QmeSwitch } from '@pocket-master/core';
 import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
 import { qmeModel, readQmeCatalog, type QmeCatalog } from '@/lib/qmeCatalog';
 import { ModelPicker } from './QmeModelPicker';
+import { QmeRename } from './QmeRename';
 import { QmeParameters } from './QmeParameters';
 import { ModuleIcon } from './ModuleIcon';
 
@@ -129,10 +130,17 @@ export function StoredChain({
   canLoad: boolean;
 }) {
   const { t } = useI18n();
+  const [renaming, setRenaming] = useState<QmePreset | null>(null);
+  const [renamed, setRenamed] = useState<QmePreset | null>(null);
   const [block, setBlock] = useState('AMP');
   const [invalid, setInvalid] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A hardware recall while the dialog is open must not carry the name into another slot.
+    if (renaming && renaming !== preset) setRenaming(null);
+  }, [renaming, preset]);
+
   async function openCatalog(file: File) {
     try {
       onCatalog(await readQmeCatalog(file));
@@ -146,21 +154,24 @@ export function StoredChain({
   const model = qmeModel(catalog, selected);
   const code = `0x${selected.algorithm.toString(16).padStart(8, '0').toUpperCase()}`;
   const label = qmeLabel(preset.slot);
-  function saveFile() {
-    const name = preset.name.replace(/[^\p{L}\p{N} _-]/gu, '_');
-    downloadText(qmePrst(preset), `${label}-${name}.prst`, 'application/octet-stream');
+  function saveFile(copy: QmePreset) {
+    const name = copy.name.replace(/[^\p{L}\p{N} _-]/gu, '_');
+    downloadText(qmePrst(copy), `${label}-${name}.prst`, 'application/octet-stream');
   }
   return (
     <section className="qme-saved">
       <div className="qme-row">
         <div>
-          <small>{library.drafts.has(preset) ? t('qme.draft') : t('qme.stored')}</small>
+          <small role="status">{library.drafts.has(preset) ? t('qme.draft') : renamed === preset ? t('qme.nameVerified') : t('qme.stored')}</small>
           <h2>
             <code>{label}</code> {preset.name || '—'}
           </h2>
         </div>
         <div className="qme-row">
-          <button type="button" onClick={saveFile}>
+          <button type="button" aria-haspopup="dialog" onClick={() => setRenaming(preset)}>
+            {t('slots.rename')}
+          </button>
+          <button type="button" onClick={() => saveFile(preset)}>
             {t('act.exportPreset')} ↓
           </button>
           <button type="button" className="qme-load" disabled={!canLoad} onClick={load}>
@@ -168,6 +179,17 @@ export function StoredChain({
           </button>
         </div>
       </div>
+      {renaming === preset && (
+        <QmeRename
+          library={library}
+          preset={preset}
+          onExport={saveFile}
+          onClose={(saved) => {
+            if (saved) setRenamed(saved);
+            setRenaming(null);
+          }}
+        />
+      )}
       <div className="qme-chain">
         {preset.chain.map((b) => {
           const live = switches?.[b.id];
@@ -229,7 +251,13 @@ export function StoredChain({
         {catalog && !model && <p>{t('qme.unknownModel')}</p>}
         {model && !model.controls.length && <p>{t('block.noParams')}</p>}
         {model?.controls.length || library.drafts.has(preset) ? (
-          <QmeParameters key={preset.slot + ':' + preset.chain.map((b) => b.algorithm).join(',')} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} />
+          <QmeParameters
+            key={`${preset.slot}:${preset.name}:${preset.chain.map((b) => b.algorithm).join(',')}`}
+            library={library}
+            preset={preset}
+            selected={selected}
+            controls={model?.controls ?? []}
+          />
         ) : null}
       </div>
     </section>

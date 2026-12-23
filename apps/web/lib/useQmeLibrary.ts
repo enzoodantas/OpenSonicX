@@ -3,16 +3,19 @@ import {
   QME100_COUNT,
   qmeBootIdentity,
   qmeReader,
+  qmeLabel,
+  qmePrst,
   collapse,
   toHex,
   type MidiPort,
   type QmeGlobals,
   type QmeParameterChange,
-  type QmeModelChange,
+  type QmePresetEdit,
   type QmePreset,
   type QmeActivity,
   type QmeSwitch,
 } from '@pocket-master/core';
+import { downloadText } from './backupStore';
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -177,14 +180,29 @@ export function useQmeLibrary(port: MidiPort) {
     setLive((prev) => (prev.slot === preset.slot ? { ...initial, slot: preset.slot } : prev));
     return send;
   }
-  async function saveParameters(preset: QmePreset, changes: QmeParameterChange[], model?: QmeModelChange) {
+  async function savePreset(preset: QmePreset, edit: QmePresetEdit) {
     const link = reader.current;
-    if (!link || job.current || reading) throw Error('QME-100 unavailable');
-    const saved = await link.saveParameters(preset, changes, model);
-    if (reader.current !== link) throw Error('disconnected');
-    setPresets((list) => list.map((p) => (p.slot === saved.slot ? saved : p)));
-    setLive((prev) => (prev.slot === saved.slot ? { ...initial, slot: saved.slot } : prev));
-    return saved;
+    if (!link || job.current || reading || live.slot !== preset.slot || firmware !== '1.3.0') throw Error('QME-100 unavailable');
+    const task = new AbortController();
+    job.current = task;
+    try {
+      const label = qmeLabel(preset.slot);
+      const name = preset.name.replace(/[^\p{L}\p{N} _-]/gu, '_');
+      const bytes = qmePrst(preset);
+      downloadText(bytes, `${label}-${name}-backup.prst`, 'application/octet-stream');
+      try {
+        localStorage.setItem(`qme100.before.${label}`, btoa(String.fromCharCode(...bytes)));
+      } catch {
+        // The downloaded backup is still available when browser storage is blocked.
+      }
+      const saved = await link.savePreset(preset, edit);
+      if (reader.current !== link) throw Error('disconnected');
+      setPresets((list) => list.map((p) => (p.slot === saved.slot ? saved : p)));
+      setLive((prev) => (prev.slot === saved.slot ? { ...initial, slot: saved.slot } : prev));
+      return saved;
+    } finally {
+      if (job.current === task) job.current = null;
+    }
   }
 
   function clearSent() {
@@ -205,7 +223,7 @@ export function useQmeLibrary(port: MidiPort) {
     drafts,
     setDrafts,
     previewParameters,
-    saveParameters,
+    savePreset,
     globals,
     live,
     clearSent,

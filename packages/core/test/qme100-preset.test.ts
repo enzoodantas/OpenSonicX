@@ -6,6 +6,8 @@ import { QME130_EFFECTS, qmeEffect } from '../src/qme100-effects.ts';
 import {
   type QmeActivity,
   qmeParameterCopy,
+  qmePresetCopy,
+  QME100_NAME_MAX,
   qmeNotifications,
   qmeEffectCopy,
   parseQmePreset,
@@ -280,6 +282,43 @@ test('audition blocks old firmware, unknown model/slot, wrong acknowledgments an
   assert.equal(sent.length, 4);
 });
 
+test('QME-100 renames only the zero-padded name field and exports a valid PRST', () => {
+  const original = parseQmePreset(fixture());
+  const full = qmePresetCopy(original, { name: 'X'.repeat(QME100_NAME_MAX) });
+  assert.equal(full.bytes[43], 0);
+  assert.equal(full.name.length, 15);
+  const renamed = qmePresetCopy(full, { name: ' TJB SLAP ' });
+  assert.equal(renamed.name, 'TJB SLAP');
+  const expected = fixture();
+  expected.fill(0, 28, 44);
+  expected.set(new TextEncoder().encode('TJB SLAP'), 28);
+  assert.deepEqual(renamed.bytes, expected);
+  assert.deepEqual(original.bytes, fixture());
+  assert.deepEqual(renamed.chain, original.chain);
+  assert.equal(qmePresetCopy(original, { name: ' Demo ' }), original);
+  const file = qmePrst(renamed);
+  assert.deepEqual(file.slice(75, 91), expected.slice(28, 44));
+  assert.equal(new DataView(file.buffer).getUint32(1247), crc32(file.subarray(55, 1247)));
+  for (const name of ['', '   ', 'X'.repeat(16), 'one\0two', 'a\nb', 'á', '🎸']) {
+    assert.throws(() => qmePresetCopy(original, { name }), RangeError);
+  }
+});
+
+test('QME-100 applies the name, model and control edits to the same copy', () => {
+  const original = parseQmePreset(fixture());
+  const copy = qmePresetCopy(original, {
+    name: 'TJB SLAP',
+    models: [{ block: 'FX1', code: 3, defaults: [{ id: 0, value: 20 }] }],
+    changes: [{ block: 'FX1', id: 0, min: 0, max: 100, step: 1, value: 25 }],
+  });
+  const comp = copy.chain.find((b) => b.id === 'FX1')!;
+  assert.equal(copy.name, 'TJB SLAP');
+  assert.equal(comp.algorithm, 3);
+  assert.equal(comp.parameters[0], 25);
+  assert.equal(copy.slot, original.slot);
+  assert.deepEqual(original.bytes, fixture());
+});
+
 test('parameter edits use storage ids, preserve opaque CAB words and reject invalid values', () => {
   const original = parseQmePreset(fixture());
   const edit = { block: 'AMP' as const, id: 0, min: 0, max: 100, step: 0.5, value: 48 };
@@ -318,10 +357,16 @@ test('no parameter writes on unsupported firmware, stale data, inactive slot or 
   );
   const original = parseQmePreset(fixture());
   const change = { block: 'AMP' as const, id: 0, min: 0, max: 100, step: 1, value: 55 };
+  const rename = () => link.savePreset(original, { name: 'Slap' });
+  await assert.rejects(rename(), /firmware/);
   await assert.rejects(link.saveParameters(original, [change]), /firmware/);
   await link.version();
+  await assert.rejects(rename(), /inactive/);
   await assert.rejects(link.saveParameters(original, [change]), /inactive/);
   active = 197;
+  await assert.rejects(link.savePreset(qmePresetCopy(original, { name: 'Other' }), { name: 'Slap' }), /stale/);
+  await assert.rejects(link.savePreset(original, { name: ' ' }), RangeError);
+  assert.equal((await link.savePreset(original, { name: 'Demo' })).name, 'Demo');
   await assert.rejects(link.saveParameters(qmeParameterCopy(original, [change]), [change]), /stale/);
   assert.equal(writes, 0);
   const send = await link.previewParameters(original);

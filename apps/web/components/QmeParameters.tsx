@@ -103,10 +103,7 @@ export function QmeParameters({ library, preset, selected, controls }: Props) {
         setListening(true);
         for (const change of edits) enqueue(change);
       } else {
-        const bytes = qmePrst(preset);
-        localStorage.setItem(`qme100.before.${label}`, btoa(String.fromCharCode(...bytes)));
-        file(preset, 'backup');
-        await library.saveParameters(preset, edits);
+        await library.savePreset(preset, { changes: edits });
         update([]);
         setNotice(pt ? 'Salvo e conferido por USB.' : 'Saved and verified over USB.');
       }

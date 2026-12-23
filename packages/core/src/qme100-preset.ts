@@ -12,6 +12,10 @@ import type { MidiPort } from './link.ts';
 const PREFIX = [0xf0, 0x21, 0x25, 0x7e, 0x47, 0x50, 0x2d, 0x32];
 const SIZE = 1200;
 const PAGE = 185;
+const NAME_OFFSET = 28;
+const NAME_END = 44;
+// Leave a trailing NUL as in the names read from the QME-100.
+export const QME100_NAME_MAX = NAME_END - NAME_OFFSET - 1;
 export const QME100_COUNT = QME100_BANKS * QME100_SLOTS.length;
 export const QME100_BLOCKS = ['FX1', 'FX2', 'AMP', 'SND', 'RTN', 'NR', 'CAB', 'EQ', 'MOD', 'DLY', 'RVB', 'VOL'] as const;
 
@@ -53,7 +57,7 @@ export function parseQmePreset(bytes: Uint8Array) {
     });
     return { id: QME100_BLOCKS[index]!, enabled: flag === 1, algorithm: view.getUint32(offset + 8, true), parameters };
   });
-  const name = new TextDecoder().decode(bytes.subarray(28, 44)).split('\0')[0]!.trim();
+  const name = new TextDecoder().decode(bytes.subarray(NAME_OFFSET, NAME_END)).split('\0')[0]!.trim();
   return { slot, name, chain, bytes };
 }
 
@@ -205,6 +209,31 @@ export function qmeParameterCopy(preset: QmePreset, changes: readonly QmeParamet
   return parseQmePreset(bytes);
 }
 
+export type QmePresetEdit = {
+  name?: string;
+  models?: readonly QmeModelChange[];
+  changes?: readonly QmeParameterChange[];
+};
+
+export function validQmeName(name: string) {
+  return name.trim().length > 0 && name.length <= QME100_NAME_MAX && !/[^\x20-\x7e]/.test(name);
+}
+
+/** Only replace explicitly edited fields, including when exporting a renamed file. */
+export function qmePresetCopy(preset: QmePreset, edit: QmePresetEdit) {
+  let copy = preset;
+  for (const model of edit.models ?? []) copy = qmeModelCopy(copy, model);
+  if (edit.changes?.length) copy = qmeParameterCopy(copy, edit.changes);
+  if (edit.name === undefined) return copy;
+  if (!validQmeName(edit.name)) throw new RangeError('Invalid QME-100 preset name');
+  const name = edit.name.trim();
+  if (name === copy.name) return copy;
+  const bytes = Uint8Array.from(copy.bytes);
+  bytes.fill(0, NAME_OFFSET, NAME_END);
+  bytes.set(new TextEncoder().encode(name), NAME_OFFSET);
+  return parseQmePreset(bytes);
+}
+
 // The device regenerates these padding bytes between reads, even without edits.
 function samePreset(a: QmePreset, b: QmePreset) {
   return a.bytes.every((v, i) => v === b.bytes[i] || (i >= 22 && i < 28) || (i >= 44 && i < 100) || (i >= 106 && i < 108) || (i >= 1158 && (i - 1158) % 12 < 2));
@@ -288,6 +317,26 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
     if (version !== detected || active !== original.slot) throw Error('inactive');
     return saved;
   }
+  async function savePreset(original: QmePreset, edit: QmePresetEdit) {
+    const saved = await checkActive(original);
+    const target = qmePresetCopy(saved, edit);
+    if (samePreset(saved, target)) return saved;
+    generation++;
+    const frames = presetPackets(target);
+    const last = frames.pop()!;
+    for (const frame of frames) {
+      if (closed || pending) throw Error('disconnected');
+      port.send(frame);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    const ack = editorRecord([16, 32, 4, 0, 0, 0, 0, 0]);
+    // A lost ACK can still mean a committed write. Never retry it. Verify by direct read.
+    await exchange(last, (frame) => (frame.length === ack.length && ack.every((v, i) => frame[i] === v) ? true : null)).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    const verified = await exchange(qmeReadRequest(saved.slot), qmePages(saved.slot));
+    if (!samePreset(target, verified)) throw Error('unverified');
+    return verified;
+  }
   return {
     globals,
     async previewParameters(original: QmePreset) {
@@ -307,25 +356,9 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
         port.send(editorRecord([0, 0, 4, 0, 1, 0, slot, 0, 5, 0, 12, 0, index, change.id, 0, 0, ...new Uint8Array(data.buffer)]));
       };
     },
-    async saveParameters(original: QmePreset, changes: readonly QmeParameterChange[], model?: QmeModelChange) {
-      const saved = await checkActive(original);
-      const target = qmeParameterCopy(model ? qmeModelCopy(saved, model) : saved, changes);
-      if (samePreset(saved, target)) return saved;
-      generation++;
-      const frames = presetPackets(target);
-      const last = frames.pop()!;
-      for (const frame of frames) {
-        if (closed || pending) throw Error('disconnected');
-        port.send(frame);
-        await new Promise((resolve) => setTimeout(resolve, 25));
-      }
-      const ack = editorRecord([16, 32, 4, 0, 0, 0, 0, 0]);
-      // A lost ACK can still mean a committed write. Never retry it. Verify by direct read.
-      await exchange(last, (frame) => (frame.length === ack.length && ack.every((v, i) => frame[i] === v) ? true : null)).catch(() => null);
-      await new Promise((resolve) => setTimeout(resolve, 1300));
-      const verified = await exchange(qmeReadRequest(saved.slot), qmePages(saved.slot));
-      if (!samePreset(target, verified)) throw Error('unverified');
-      return verified;
+    savePreset,
+    saveParameters(original: QmePreset, changes: readonly QmeParameterChange[], model?: QmeModelChange) {
+      return savePreset(original, { changes, models: model ? [model] : [] });
     },
     async applyGlobals(original: QmeGlobals, draft: QmeGlobals) {
       const changes = qmeGlobalKeys.filter((key) => original[key] !== draft[key]).map((key) => ({ key, frame: editorRecord(qmeGlobalRecord(key, draft[key])) }));
