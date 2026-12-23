@@ -8,6 +8,7 @@ import {
   type MidiPort,
   type QmeGlobals,
   type QmeParameterChange,
+  type QmeModelChange,
   type QmePreset,
   type QmeActivity,
   type QmeSwitch,
@@ -176,10 +177,10 @@ export function useQmeLibrary(port: MidiPort) {
     setLive((prev) => (prev.slot === preset.slot ? { ...initial, slot: preset.slot } : prev));
     return send;
   }
-  async function saveParameters(preset: QmePreset, changes: QmeParameterChange[]) {
+  async function saveParameters(preset: QmePreset, changes: QmeParameterChange[], model?: QmeModelChange) {
     const link = reader.current;
     if (!link || job.current || reading) throw Error('QME-100 unavailable');
-    const saved = await link.saveParameters(preset, changes);
+    const saved = await link.saveParameters(preset, changes, model);
     if (reader.current !== link) throw Error('disconnected');
     setPresets((list) => list.map((p) => (p.slot === saved.slot ? saved : p)));
     setLive((prev) => (prev.slot === saved.slot ? { ...initial, slot: saved.slot } : prev));

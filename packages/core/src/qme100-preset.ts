@@ -155,6 +155,21 @@ export function qmeNotifications() {
   };
 }
 
+export type QmeModelChange = { block: QmePreset['chain'][number]['id']; code: number; defaults: { id: number; value: number }[] };
+export function qmeModelCopy(preset: QmePreset, model: QmeModelChange) {
+  const index = QME100_BLOCKS.indexOf(model.block);
+  if (index < 0 || !Number.isInteger(model.code) || model.code < 0 || model.code > 0xffffffff) throw Error('Invalid model');
+  const bytes = Uint8Array.from(preset.bytes);
+  const data = new DataView(bytes.buffer);
+  const offset = 120 + index * 72;
+  data.setUint32(offset + 8, model.code, true);
+  for (const { id, value } of model.defaults) {
+    if (!Number.isInteger(id) || id < 0 || id >= 15 || !Number.isFinite(Math.fround(value)) || (model.block === 'CAB' && ![1, 5, 6].includes(id))) throw Error('Invalid model default');
+    data.setFloat32(offset + 12 + 4 * id, value, true);
+  }
+  return parseQmePreset(bytes);
+}
+
 export type QmeParameterChange = {
   block: QmePreset['chain'][number]['id'];
   id: number;
@@ -292,9 +307,9 @@ export function qmeReader(port: MidiPort, onChannel: (bytes: Uint8Array) => void
         port.send(editorRecord([0, 0, 4, 0, 1, 0, slot, 0, 5, 0, 12, 0, index, change.id, 0, 0, ...new Uint8Array(data.buffer)]));
       };
     },
-    async saveParameters(original: QmePreset, changes: readonly QmeParameterChange[]) {
+    async saveParameters(original: QmePreset, changes: readonly QmeParameterChange[], model?: QmeModelChange) {
       const saved = await checkActive(original);
-      const target = qmeParameterCopy(saved, changes);
+      const target = qmeParameterCopy(model ? qmeModelCopy(saved, model) : saved, changes);
       if (samePreset(saved, target)) return saved;
       generation++;
       const frames = presetPackets(target);

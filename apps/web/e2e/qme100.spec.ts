@@ -464,7 +464,7 @@ test('QME-100 knobs edit a draft, preview live and verify a single preset upload
     name: 'algorithm.xml',
     mimeType: 'application/xml',
     buffer: Buffer.from(
-      '<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo"><Knob ID="1" Name="Gain" Dmin="0" Dmax="10" step="0.5"/><Switch ID="2" Name="Boost"><Menu ID="0" Name="Off"/><Menu ID="1" Name="On"/></Switch></Alg></Catalog></Root>',
+      '<Root><Catalog Name="AMP"><Alg Code="2" Name="Demo"><Knob ID="1" Name="Gain" Dmin="0" Dmax="10" step="0.5"/><Switch ID="2" Name="Boost"><Menu ID="0" Name="Off"/><Menu ID="1" Name="On"/></Switch></Alg><Alg Code="3" Name="Second amp"><Knob ID="1" Name="Drive" default="7" Dmin="0" Dmax="10" step="1"/></Alg></Catalog></Root>',
     ),
   });
   const dial = page.getByRole('slider', { name: 'Gain' });
@@ -498,4 +498,11 @@ test('QME-100 knobs edit a draft, preview live and verify a single preset upload
   await expect(dial).toHaveAttribute('aria-valuenow', '7');
   await expect(edit.getByRole('button', { name: /Save to pedal/ })).toBeDisabled();
   expect(writes).toHaveLength(10);
+  await page.getByLabel('Block model · AMP').selectOption('3');
+  expect(writes).toHaveLength(10);
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Save model to pedal' }).click();
+  await expect(page.locator('.qme-chain [aria-label^=AMP]')).toContainText('Second amp');
+  await expect(page.getByRole('slider', { name: 'Drive' })).toHaveAttribute('aria-valuenow', '7');
+  expect(writes).toHaveLength(17);
 });

@@ -2,7 +2,7 @@
 // Read control metadata. The manufacturer catalog stays in the browser.
 import { QME100_BLOCKS, qmeEffect, type QmePreset } from '@pocket-master/core';
 
-export type Parameter = { range?: { min: number; max: number; step: number }; id: number; name: string; suffix: string; menu: Map<number, string> };
+export type Parameter = { initial?: number; range?: { min: number; max: number; step: number }; id: number; name: string; suffix: string; menu: Map<number, string> };
 export type QmeCatalog = Map<string, { name: string; controls: Parameter[] }>;
 const storageKey = 'qme100.algorithm.xml';
 
@@ -71,7 +71,7 @@ export function parseQmeCatalog(xml: string): QmeCatalog {
           max = numberAttribute(knob, 'Dmax'),
           step = numberAttribute(knob, 'step');
         const range = knob.tagName === 'Knob' && [min, max, step].every(Number.isFinite) && max > min && step > 0 ? { min, max, step } : undefined;
-        controls.push({ id, range, name: label, suffix: knob.getAttribute('Suffix') ?? '', menu });
+        controls.push({ id, initial: numberAttribute(knob, 'default'), range, name: label, suffix: knob.getAttribute('Suffix') ?? '', menu });
       }
       catalog.set(`${block}:${code}`, { name, controls });
     }

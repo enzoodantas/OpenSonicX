@@ -6,6 +6,7 @@ import { downloadJson, downloadText } from '@/lib/backupStore';
 import type { useQmeLibrary } from '@/lib/useQmeLibrary';
 import { useI18n } from './I18n';
 import { qmeModel, readQmeCatalog, type QmeCatalog } from '@/lib/qmeCatalog';
+import { ModelPicker } from './QmeModelPicker';
 import { QmeParameters } from './QmeParameters';
 import { ModuleIcon } from './ModuleIcon';
 
@@ -222,11 +223,14 @@ export function StoredChain({
             {catalog ? t('qme.models', { n: catalog.size }) : t('qme.catalog')}
           </button>
         </div>
+        {catalog && <ModelPicker key={preset.slot + block + selected.algorithm} catalog={catalog} preset={preset} selected={selected} library={library} />}
         {invalid && <p role="alert">{t('qme.catalogError')}</p>}
         {!catalog && <p>{t('qme.catalogHelp')}</p>}
         {catalog && !model && <p>{t('qme.unknownModel')}</p>}
         {model && !model.controls.length && <p>{t('block.noParams')}</p>}
-        {model?.controls.length || library.drafts.has(preset) ? <QmeParameters key={preset.slot} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} /> : null}
+        {model?.controls.length || library.drafts.has(preset) ? (
+          <QmeParameters key={preset.slot + ':' + preset.chain.map((b) => b.algorithm).join(',')} library={library} preset={preset} selected={selected} controls={model?.controls ?? []} />
+        ) : null}
       </div>
     </section>
   );
